@@ -302,7 +302,7 @@ class PopUpTest(ModTest):
 class DuringTheNextBattleTest(ModTest):
 
     def pay(self, tank, kind, credits, result=0):
-        self.receive({'vehTypeCD': tank, 'typeID': kind, 'result': result, 'cost': (credits, 0)},
+        self.receive({'vehTypeCD': tank, 'typeID': kind, 'result': result, 'cost': (-credits, 0)},
                      type=game_stubs.MAINTENANCE_TYPE)
 
     def load_battle(self):

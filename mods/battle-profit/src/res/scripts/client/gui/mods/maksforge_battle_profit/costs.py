@@ -34,7 +34,7 @@ def on_maintenance(data):
     from constants import AUTO_MAINTENANCE_RESULT, AUTO_MAINTENANCE_TYPE
     counted = (AUTO_MAINTENANCE_TYPE.REPAIR, AUTO_MAINTENANCE_TYPE.LOAD_AMMO, AUTO_MAINTENANCE_TYPE.EQUIP)
     if data.get('result') == AUTO_MAINTENANCE_RESULT.OK and data.get('typeID') in counted and data.get('cost'):
-        _paid.append((data.get('vehTypeCD'), data['cost'][0], now))
+        _paid.append((data.get('vehTypeCD'), -data['cost'][0], now))
 
 
 def take_paid(tank):
