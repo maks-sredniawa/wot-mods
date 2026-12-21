@@ -1,10 +1,11 @@
+import { getSize } from "../../libs/common.js";
 import { ModelObserver } from "../../libs/model.js";
 
 const MODEL_NAME = "maksforge_battle_profit.ProfitToastView";
 const ROWS_BELOW = ['[class*="Page_loadoutPanel_"]', '[class*="Page_carousel_"]'];
 const GAP_ABOVE_ROWS = 16;
 const FALLBACK_BOTTOM = 420;
-const ENTER_MS = 260;
+const ENTER_MS = 240;
 const EXIT_MS = 400;
 
 const model = ModelObserver(MODEL_NAME);
@@ -33,46 +34,66 @@ function digits(value) {
     return String(Math.abs(value)).replace(/\B(?=(\d{3})+$)/g, ",");
 }
 
-function amountSize(amount) {
-    if (amount.length > 8) return "millions";
-    return amount.length > 7 ? "hundred-thousands" : "short";
+function accent(about) {
+    const line = el("mfbp-accent");
+    if (!about) line.appendChild(el("mfbp-dash mfbp-dash--whole"));
+    else for (let i = 0; i < 4; i++) line.appendChild(el("mfbp-dash"));
+    return line;
 }
 
-function row(label, value, quiet) {
-    const line = el("mfbp-row");
-    line.appendChild(el("mfbp-label", label));
-    line.appendChild(el(quiet ? "mfbp-label" : "mfbp-value", value));
-    return line;
+function cost(label, value) {
+    const pair = el("mfbp-cost");
+    pair.appendChild(el("mfbp-label", label));
+    pair.appendChild(el("mfbp-value", digits(value)));
+    return pair;
+}
+
+function amount(content) {
+    const main = el("mfbp-main");
+    if (content.profit === null) {
+        main.appendChild(el("mfbp-counting", "Counting costs"));
+        return main;
+    }
+    const value = content.about ? Math.round(content.profit / 1000) * 1000 : content.profit;
+    if (content.about) main.appendChild(el("mfbp-about", "about"));
+    main.appendChild(el("mfbp-amount", (value < 0 ? "\u2212" : value ? "+" : "") + digits(value)));
+    return main;
 }
 
 function build(content) {
     const known = content.profit !== null;
     const loss = known && content.profit < 0;
-    const toast = el("mfbp-toast mfbp-toast--" + (known ? (loss ? "loss" : "profit") : "unknown"));
+    const inBattle = content.place === "battle";
+    const toast = el("mfbp-toast mfbp-toast--" + content.place + " mfbp-toast--" + (known ? (loss ? "loss" : "profit") : "unknown"));
+    toast.style.fontSize = 10 * scale() + "rem";
+    toast.appendChild(accent(content.about));
 
-    const block = el("mfbp-block");
-    block.appendChild(el("mfbp-word", loss ? "LOSS" : "PROFIT"));
-    if (known) {
-        const amount = (loss ? "\u2013" : "+") + digits(content.profit);
-        block.appendChild(el("mfbp-amount mfbp-amount--" + amountSize(amount), amount));
-    } else {
-        block.appendChild(el("mfbp-counting", "Counting costs"));
-    }
-    toast.appendChild(block);
-
-    const side = el("mfbp-side");
+    const body = el("mfbp-body");
+    const head = el("mfbp-row");
+    head.appendChild(el("mfbp-word", loss ? "LOSS" : "PROFIT"));
     const title = el("mfbp-title");
     if (content.tank) title.appendChild(el("mfbp-tank", content.tank));
     title.appendChild(el("mfbp-outcome", (content.tank ? "\u00a0\u00b7 " : "") + content.outcome));
-    side.appendChild(title);
-    side.appendChild(row("Earned", digits(content.earned)));
-    side.appendChild(known ? row("Costs", (content.costs ? "\u2013" : "") + digits(content.costs))
-        : row("Costs", "not known yet", true));
-    toast.appendChild(side);
+    head.appendChild(title);
+    body.appendChild(head);
+    body.appendChild(amount(content));
+    if (!inBattle || !known) {
+        const costs = el("mfbp-costs");
+        costs.appendChild(cost("Earned", content.earned));
+        if (known) costs.appendChild(cost("Costs", content.costs));
+        body.appendChild(costs);
+    }
+    toast.appendChild(body);
     return toast;
 }
 
-function place(toast) {
+// The sizes are drawn for 1080p; the game's own screens grow by a third at 1440p, and so does the pop-up.
+function scale() {
+    const size = getSize("rem");
+    return Math.min(4 / 3, Math.max(1, Math.min(size.width / 1920, size.height / 1080)));
+}
+
+function placeInGarage(toast) {
     const tops = ROWS_BELOW.map(function (row) { return document.querySelector(row); })
         .filter(Boolean)
         .map(function (row) { return row.getBoundingClientRect().top; })
@@ -98,7 +119,7 @@ function show(content) {
     clear();
     shownId = content.id;
     box = build(content);
-    place(box);
+    if (content.place === "garage") placeInGarage(box);
     document.body.appendChild(box);
     if (sameBattle) {
         box.classList.add("mfbp-toast--in");

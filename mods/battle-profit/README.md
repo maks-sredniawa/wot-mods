@@ -1,14 +1,19 @@
 # Battle Profit
 
-A World of Tanks mod that shows the real credit profit of each battle, after repairs, ammunition and consumables, in a small pop-up in the garage.
+A World of Tanks mod that shows the real credit profit of each battle, after repairs, ammunition and consumables: in the garage, during the next battle and on the results screen.
 
-When a battle's result comes in, a pop-up slides in on the right of the garage, beside the game's own notifications: green with your profit, or red with your loss. Beside it are the tank, the outcome, what you earned and what it cost.
+- **In the garage**, a small see-through pop-up slides in beside the game's own notifications with the profit or loss, the tank, the outcome, what you earned and what it cost.
+- **During the next battle**, when the one you left early ends, a smaller one fades in under the enemy team list for a few seconds.
+- **On the results screen**, the big credits number is the profit, with what you earned and what it cost in a line below it.
+
+How it counts:
 
 - **Profit** is the credits earned minus automatic repair, ammunition and consumables, the same sum as the total in the game's own battle report. Gold and bonds are not counted, nor are directives that are bought again automatically.
-- **Several battles** show one after another. A battle that ends while you are already in the next one shows when you are back in the garage, and so does one whose results screen the game opened first.
+- **Several battles** show one after another. A battle that ends while you are already in the next one shows again, with the exact profit, when you are back in the garage.
+- **Costs during a battle:** the game hands out the exact results only in the garage. Until then the mod adds up the repair, ammunition and consumables payments the game reports. When it reports none, the pop-up says *about* and uses the average of your last ten battles in that tank, kept in `mods/configs/maksforge.battle_profit/costs.json`.
 - **Costs not known yet:** the pop-up says *Counting costs* and never calls the earned credits profit.
 
-The mod reads only your own battle results. It changes nothing in battle, and the game's own notification stays. The pop-up shows in the main garage; other garages (Onslaught, Frontline, events) don't have it.
+The mod reads only your own battle results. The game's own notification stays. All of this is for random battles and the main garage; other modes and their garages (Onslaught, Frontline, events) don't have it.
 
 ## Install
 
@@ -22,7 +27,10 @@ The mod writes `mods/configs/maksforge.battle_profit/config.json` the first time
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Turns the mod off without uninstalling it |
-| `seconds` | `6` | How long the pop-up stays, from 1 to 60 |
+| `seconds` | `6` | How long the pop-up stays in the garage, from 1 to 60 |
+| `battle_popup` | `true` | The pop-up during the next battle |
+| `battle_seconds` | `4` | How long it stays there, from 1 to 60 |
+| `results_screen` | `true` | The profit on the results screen |
 
 ## Build
 

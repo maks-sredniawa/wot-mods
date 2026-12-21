@@ -69,7 +69,7 @@ class ModTest(unittest.TestCase):
 
     def show_for(self, view, seconds):
         view.viewModel.onShown({'id': self.content(view)['id']})
-        with_later_clock(importlib.import_module('gui.mods.maksforge_battle_profit.toast'), seconds)
+        with_later_clock(importlib.import_module('gui.mods.maksforge_battle_profit.popups'), seconds)
 
     def finish(self, view):
         view.viewModel.onDone({'id': self.content(view)['id']})
@@ -83,7 +83,7 @@ class ProfitTest(ModTest):
         self.answer(1, battle())
         self.receive(message_data())
         self.assertEqual(self.content(view), {
-            'id': '1', 'seconds': 6, 'tank': 'Kolczatka', 'outcome': 'Victory',
+            'id': '1', 'place': 'garage', 'seconds': 6, 'tank': 'Kolczatka', 'outcome': 'Victory',
             'earned': 205744, 'costs': 46930, 'profit': 158814})
         self.assertEqual(self.game.log.exceptions, 0)
 
@@ -277,8 +277,8 @@ class PopUpTest(ModTest):
         self.receive(message_data())
         self.show_for(view, 1)
         view.destroy()
-        toast = importlib.import_module('gui.mods.maksforge_battle_profit.toast')
-        with_later_clock(toast, 60)
+        popups = importlib.import_module('gui.mods.maksforge_battle_profit.popups')
+        with_later_clock(popups, 60)
         self.assertEqual(self.content(self.game.open_garage())['id'], '1')
 
     def test_battles_from_long_ago_are_dropped(self):
@@ -286,7 +286,7 @@ class PopUpTest(ModTest):
         self.game.open_garage().destroy()
         self.answer(1, battle())
         self.receive(message_data())
-        with_later_clock(importlib.import_module('gui.mods.maksforge_battle_profit.toast'), 3600)
+        with_later_clock(importlib.import_module('gui.mods.maksforge_battle_profit.popups'), 3600)
         self.assertIsNone(self.content(self.game.open_garage()))
 
     def test_a_pop_up_already_read_does_not_come_back(self):
@@ -299,12 +299,153 @@ class PopUpTest(ModTest):
         self.assertIsNone(self.content(self.game.open_garage()))
 
 
+class DuringTheNextBattleTest(ModTest):
+
+    def pay(self, tank, kind, credits, result=0):
+        self.receive({'vehTypeCD': tank, 'typeID': kind, 'result': result, 'cost': (credits, 0)},
+                     type=game_stubs.MAINTENANCE_TYPE)
+
+    def load_battle(self):
+        screen = self.game.enter_battle()
+        self.game.battle_loaded()
+        return screen
+
+    def play(self, arena_id, costs_from=None):
+        self.answer(arena_id, costs_from or battle())
+        self.receive(message_data(arena_id))
+
+    def test_the_reported_payments_give_the_profit(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.pay(55185, 1, 16300)
+        self.receive(message_data())
+        self.pay(55185, 2, 10630)
+        self.pay(55185, 3, 20000)
+        self.pay(55185, 4, 999)
+        self.pay(67601, 1, 5000)
+        self.assertIsNone(self.content(popup))
+        self.game.engine.advance(3)
+        self.assertEqual(self.content(popup), {
+            'id': '1', 'place': 'battle', 'seconds': 4, 'tank': 'Kolczatka', 'outcome': 'Victory',
+            'earned': 205744, 'costs': 46930, 'profit': 158814, 'about': False})
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_payments_that_failed_do_not_count(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.pay(55185, 1, 16300)
+        self.pay(55185, 2, 10630, result=1)
+        self.receive(message_data())
+        self.game.engine.advance(3)
+        self.assertEqual(self.content(popup)['costs'], 16300)
+
+    def test_without_reports_the_tanks_usual_costs_give_an_estimate(self):
+        self.start()
+        self.game.open_garage().destroy()
+        self.play(1)
+        self.play(2, battle(vehicles={55185: personal(205744, 0, (0, 0), (0, 0, 0))}))
+        popup = self.load_battle().popup
+        self.receive(message_data(3))
+        self.game.engine.advance(3)
+        content = self.content(popup)
+        self.assertEqual((content['costs'], content['about']), (23465, True))
+
+    def test_usual_costs_outlive_a_restart(self):
+        self.start()
+        self.game.open_garage()
+        self.play(1)
+        self.mod.fini()
+        self.start()
+        popup = self.load_battle().popup
+        self.receive(message_data(2))
+        self.game.engine.advance(3)
+        self.assertEqual((self.content(popup)['costs'], self.content(popup)['about']), (46930, True))
+
+    def test_a_tank_with_no_known_costs_shows_no_profit(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.receive(message_data())
+        self.game.engine.advance(3)
+        content = self.content(popup)
+        self.assertEqual((content['earned'], content['profit'], content['about']), (205744, None, False))
+
+    def test_it_waits_for_the_loading_screen(self):
+        self.start()
+        popup = self.game.enter_battle().popup
+        self.receive(message_data())
+        self.game.engine.advance(30)
+        self.assertIsNone(self.content(popup))
+        self.game.battle_loaded()
+        self.assertEqual(self.content(popup)['earned'], 205744)
+
+    def test_the_garage_still_shows_the_exact_profit(self):
+        self.start()
+        screen = self.load_battle()
+        self.play(1)
+        self.game.engine.advance(3)
+        self.finish(screen.popup)
+        screen.close()
+        self.game.battle_left()
+        self.assertEqual(self.content(self.game.open_garage())['profit'], 158814)
+
+    def test_what_was_not_shown_does_not_come_up_in_a_later_battle(self):
+        self.start()
+        screen = self.game.enter_battle()
+        self.receive(message_data())
+        self.game.engine.advance(3)
+        screen.close()
+        self.game.battle_left()
+        self.assertIsNone(self.content(self.load_battle().popup))
+
+    def test_it_can_be_switched_off(self):
+        self.start({'battle_popup': False})
+        screen = self.game.enter_battle()
+        self.game.battle_loaded()
+        self.receive(message_data())
+        self.game.engine.advance(3)
+        self.assertIsNone(screen.popup)
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_an_unreadable_history_is_ignored(self):
+        self.start()
+        self.mod.fini()
+        with open(os.path.join(os.path.dirname(CONFIG_PATH), 'costs.json'), 'w') as f:
+            f.write('nonsense')
+        self.start()
+        popup = self.load_battle().popup
+        self.receive(message_data())
+        self.game.engine.advance(3)
+        self.assertIsNone(self.content(popup)['profit'])
+
+
+class ResultsScreenTest(ModTest):
+
+    def test_it_gets_the_profit_of_the_battle_on_screen(self):
+        self.start()
+        self.game.shown_results[1] = battle()
+        view = self.game.results_screen().open()
+        content = self.content(view)
+        self.assertEqual((content['earned'], content['costs'], content['profit']), (205744, 46930, 158814))
+
+    def test_the_game_keeps_its_own_screen_when_the_battle_is_unreadable(self):
+        self.start()
+        screen = self.game.results_screen()
+        self.assertEqual(screen._getChildComponents(), {5: None})
+        self.assertEqual(self.game.log.exceptions, 1)
+
+    def test_it_can_be_switched_off(self):
+        self.start({'results_screen': False})
+        self.game.shown_results[1] = battle()
+        self.assertIsNone(self.game.results_screen().open())
+
+
 class StartTest(ModTest):
 
     def test_first_start_writes_default_config(self):
         self.start()
         with open(CONFIG_PATH) as f:
-            self.assertEqual(json.load(f), {'enabled': True, 'seconds': 6})
+            self.assertEqual(json.load(f), {
+                'enabled': True, 'seconds': 6, 'battle_popup': True, 'battle_seconds': 4, 'results_screen': True})
 
     def test_seconds_come_from_the_config(self):
         self.start({'seconds': 10, 'typo': 1})

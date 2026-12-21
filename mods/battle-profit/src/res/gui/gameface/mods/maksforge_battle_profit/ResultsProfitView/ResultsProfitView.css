@@ -1,0 +1,58 @@
+.mfbp-result {
+  position: relative;
+}
+
+.mfbp-result-room {
+  margin-bottom: 26rem !important;
+}
+
+.mediaLarge .mfbp-result-room {
+  margin-bottom: 20rem !important;
+}
+
+.mfbp-result-number {
+  opacity: 0 !important;
+}
+
+.mfbp-result--in .mfbp-result-number {
+  opacity: 0.9 !important;
+  transition: opacity 0.6s ease-out;
+}
+
+.mfbp-result-line {
+  display: flex;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: -0.3em;
+  color: rgb(200, 196, 190);
+  font-size: 15rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-shadow: 0 1rem 0 rgba(0, 0, 0, 0.3);
+  opacity: 0;
+}
+
+.mfbp-result--in .mfbp-result-line {
+  opacity: 1;
+  transition: opacity 0.6s ease-out;
+}
+
+.mediaLarge .mfbp-result-line {
+  font-size: 18rem;
+}
+
+.mediaExtraLarge .mfbp-result-line {
+  font-size: 22rem;
+}
+
+.mfbp-result-word {
+  color: rgb(237, 231, 218);
+  font-weight: 600;
+}
+
+.mfbp-result-value {
+  color: rgb(237, 231, 218);
+}

@@ -3,7 +3,8 @@ import time
 import BigWorld
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_NOTE
 
-from gui.mods.maksforge_battle_profit import profit
+from gui.mods.maksforge_battle_profit import costs, profit
+from gui.mods.maksforge_battle_profit.config import MAX_AGE_SECONDS
 
 LOG_PREFIX = '[maksforge.battle_profit]'
 RETRY_SECONDS = 2.0
@@ -12,24 +13,27 @@ SHOW_WITHOUT_COSTS_AFTER = 1.5
 # The client runs one results request at a time and fails any other. After a battle the game asks for its results
 # screen first and signals when that is done; the mod asks only then, or after this long without a signal.
 SIGNAL_TIMEOUT_SECONDS = 10.0
-# The game sends the last messages again after a restart, so an old battle must not pop up as a new one.
-MAX_AGE_SECONDS = 30 * 60
+# During a battle the results are out of reach; the messages about what was paid get this long to come in.
+PAID_MESSAGES_SECONDS = 3.0
 
 _pending = {}
 _seen = set()
-_listeners = []
+_popups = {}
 _lobby = {'visit': 0, 'ready': False}
 
 
-def install(show, update):
+def install(garage, battle):
     from PlayerEvents import g_playerEvents
     from gui.shared import EVENT_BUS_SCOPE, events, g_eventBus
     from messenger.proto.events import g_messengerEvents
-    if _listeners:
+    if _popups:
         return
-    _listeners.extend((show, update))
+    costs.load()
+    _popups.update(garage=garage, battle=battle)
     g_messengerEvents.serviceChannel.onChatMessageReceived += _on_message
     g_playerEvents.onAccountBecomeNonPlayer += _on_lobby_left
+    g_playerEvents.onAvatarReady += _on_battle_loaded
+    g_playerEvents.onAvatarBecomeNonPlayer += _on_battle_left
     g_eventBus.addListener(events.LobbySimpleEvent.BATTLE_RESULTS_PROCESSED, _on_lobby_ready, EVENT_BUS_SCOPE.LOBBY)
 
 
@@ -37,12 +41,14 @@ def uninstall():
     from PlayerEvents import g_playerEvents
     from gui.shared import EVENT_BUS_SCOPE, events, g_eventBus
     from messenger.proto.events import g_messengerEvents
-    if not _listeners:
+    if not _popups:
         return
     g_messengerEvents.serviceChannel.onChatMessageReceived -= _on_message
     g_playerEvents.onAccountBecomeNonPlayer -= _on_lobby_left
+    g_playerEvents.onAvatarReady -= _on_battle_loaded
+    g_playerEvents.onAvatarBecomeNonPlayer -= _on_battle_left
     g_eventBus.removeListener(events.LobbySimpleEvent.BATTLE_RESULTS_PROCESSED, _on_lobby_ready, EVENT_BUS_SCOPE.LOBBY)
-    del _listeners[:]
+    _popups.clear()
     _pending.clear()
     _seen.clear()
 
@@ -58,6 +64,16 @@ def on_garage_opened():
 def _on_lobby_left(*_):
     _lobby['visit'] += 1
     _lobby['ready'] = False
+
+
+def _on_battle_loaded(*_):
+    if _popups['battle']:
+        _popups['battle'].start()
+
+
+def _on_battle_left(*_):
+    if _popups['battle']:
+        _popups['battle'].stop()
 
 
 def _on_lobby_ready(*_):
@@ -79,22 +95,43 @@ def _fetch_pending():
 def _on_message(_, message):
     try:
         from chat_shared import SYS_MESSAGE_TYPE
-        if message.type != SYS_MESSAGE_TYPE.battleResults.index() or not message.data:
+        if not message.data or _is_old(message):
+            return
+        if message.type == SYS_MESSAGE_TYPE.autoMaintenance.index():
+            costs.on_maintenance(message.data)
+        if message.type != SYS_MESSAGE_TYPE.battleResults.index():
             return
         arena_id = message.data.get('arenaUniqueID')
-        if not arena_id or arena_id in _seen or _is_old(message):
+        if not arena_id or arena_id in _seen:
             return
         _seen.add(arena_id)
         _pending[arena_id] = {'order': len(_seen), 'received': time.time(), 'data': message.data, 'busy': False,
                               'attempts': 0, 'shown': False}
         if _lobby['ready']:
             _start(arena_id)
+        elif _popups['battle'] and _cache() is None:
+            BigWorld.callback(PAID_MESSAGES_SECONDS, lambda: _show_in_battle(arena_id, message.data))
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
 
 def _is_old(message):
     return bool(message.sentTime) and time.time() - message.sentTime > MAX_AGE_SECONDS
+
+
+def _show_in_battle(arena_id, data):
+    try:
+        if _cache() is not None or not _popups:
+            return
+        tank = profit.only_tank(data.get('playerVehicles') or {})
+        paid = costs.take_paid(tank)
+        cost = costs.usual(tank) if paid is None else paid
+        summary = dict(profit.from_message(data, tank_name, cost), about=paid is None and cost is not None)
+        LOG_NOTE(LOG_PREFIX, 'during the next battle: earned %s, costs %s (%s)' % (
+            summary['earned'], cost, 'reported' if paid is not None else 'usual'))
+        _popups['battle'].show(arena_id, summary)
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
 
 
 def _start(arena_id):
@@ -134,12 +171,15 @@ def _on_results(arena_id, code, results):
             BigWorld.callback(RETRY_SECONDS, lambda: _request(arena_id))
             return
         shown = _pending.pop(arena_id)['shown']
-        summary = profit.from_results(results, _tank_name)
+        summary = profit.from_results(results, tank_name)
         if summary is None:
             return
         LOG_NOTE(LOG_PREFIX, 'earned %(earned)d, costs %(costs)d, profit %(profit)d' % summary)
-        show, update = _listeners
-        (update if shown else show)(arena_id, summary)
+        tank = profit.only_tank(results['personal'])
+        if tank is not None:
+            costs.remember(tank, summary['costs'])
+        garage = _popups['garage']
+        (garage.update if shown else garage.show)(arena_id, summary)
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
@@ -150,11 +190,11 @@ def _show_without_costs(arena_id):
         if battle is None or battle['shown'] or _cache() is None:
             return
         battle['shown'] = True
-        _listeners[0](arena_id, profit.without_costs(battle['data'], _tank_name))
+        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name))
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
 
-def _tank_name(intCD):
+def tank_name(intCD):
     from items import vehicles
     return vehicles.getVehicleType(intCD).shortUserString

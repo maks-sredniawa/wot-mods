@@ -10,7 +10,13 @@ CONFIG_PATH = os.path.join(CONFIG_DIR, 'config.json')
 DEFAULTS = {
     'enabled': True,
     'seconds': 6,
+    'battle_popup': True,
+    'battle_seconds': 4,
+    'results_screen': True,
 }
+
+# An older battle must not pop up as a new one: the game sends its last messages again after a restart.
+MAX_AGE_SECONDS = 30 * 60
 
 
 def _merged(defaults, loaded):
@@ -23,10 +29,10 @@ def _merged(defaults, loaded):
     return result
 
 
-def seconds(settings):
-    value = settings['seconds']
+def seconds(settings, key):
+    value = settings[key]
     is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
-    return value if is_number and 1 <= value <= 60 else DEFAULTS['seconds']
+    return value if is_number and 1 <= value <= 60 else DEFAULTS[key]
 
 
 def load():

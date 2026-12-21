@@ -3,10 +3,13 @@ from debug_utils import LOG_CURRENT_EXCEPTION
 
 def init():
     try:
-        from gui.mods.maksforge_battle_profit import config, results, toast
+        from gui.mods.maksforge_battle_profit import config, results, screens
         settings = config.load()
-        if settings['enabled'] and toast.install(config.seconds(settings), results.on_garage_opened):
-            results.install(toast.show, toast.update)
+        if not settings['enabled']:
+            return
+        popups = screens.install(settings, results.on_garage_opened)
+        if popups:
+            results.install(*popups)
     except Exception:
         LOG_CURRENT_EXCEPTION()
 

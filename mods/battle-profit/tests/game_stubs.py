@@ -8,6 +8,7 @@ MODS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src',
 LAYOUT = ('mods', 'maksforge_battle_profit', 'views', 'ProfitToastView')
 LAYOUT_ID = 90211
 BATTLE_RESULTS_TYPE = 2
+MAINTENANCE_TYPE = 9
 
 
 class Event(object):
@@ -195,6 +196,27 @@ class ViewComponent(object):
         return ()
 
 
+class Screen(ViewComponent):
+    """Stands in for a game screen that builds its children and loads them."""
+    children = ()
+
+    def _getChildComponents(self):
+        return self.children
+
+    def open(self):
+        children = self._getChildComponents()
+        if isinstance(children, tuple):
+            children = dict.fromkeys(children)
+        self.built = dict((key, make()) for key, make in children.items() if make)
+        for child in self.built.values():
+            child.load()
+        return self.built.get(LAYOUT_ID)
+
+    def close(self):
+        for child in self.built.values():
+            child.destroy()
+
+
 class ResNode(object):
     """Mirrors R.<a>.dyn(<b>)...(): calling a node gives its resource id, or -1 when the game has none."""
 
@@ -231,7 +253,7 @@ class Game(object):
     """Replaces the game modules with fresh stubs and forgets every loaded mod module."""
 
     def __init__(self, gameface=True):
-        roots = ('gui', 'openwg_gameface', 'frameworks', 'messenger', 'items', 'chat_shared', 'BigWorld', 'PlayerEvents')
+        roots = ('gui', 'openwg_gameface', 'constants', 'helpers', 'skeletons', 'frameworks', 'messenger', 'items', 'chat_shared', 'BigWorld', 'PlayerEvents')
         for name in [name for name in sys.modules if name.split('.')[0] in roots]:
             del sys.modules[name]
         self.log = Log()
@@ -240,16 +262,23 @@ class Game(object):
         self.messages = Event()
         module('debug_utils', LOG_NOTE=self.log.note, LOG_ERROR=self.log.error, LOG_CURRENT_EXCEPTION=self.log.exception)
         module('BigWorld', player=self.engine.player, callback=self.engine.callback)
-        module('chat_shared', SYS_MESSAGE_TYPE=types.SimpleNamespace(battleResults=SysMessageType(BATTLE_RESULTS_TYPE))
-               if hasattr(types, 'SimpleNamespace') else type('T', (), {'battleResults': SysMessageType(BATTLE_RESULTS_TYPE)}))
+        module('chat_shared', SYS_MESSAGE_TYPE=type('Types', (), {
+            'battleResults': SysMessageType(BATTLE_RESULTS_TYPE), 'autoMaintenance': SysMessageType(MAINTENANCE_TYPE)}))
+        module('constants',
+               AUTO_MAINTENANCE_TYPE=type('Type', (), {'REPAIR': 1, 'LOAD_AMMO': 2, 'EQUIP': 3, 'EQUIP_BOOSTER': 4}),
+               AUTO_MAINTENANCE_RESULT=type('Result', (), {'OK': 0, 'NOT_ENOUGH_ASSETS': 1, 'NOT_PERFORMED': 2}))
         module('gui')
         module('gui.mods').__path__ = [MODS_DIR]
-        for name in ('messenger', 'messenger.proto', 'gui.impl', 'gui.impl.pub', 'gui.shared', 'frameworks', 'items'):
+        for name in ('messenger', 'messenger.proto', 'gui.impl', 'gui.impl.pub', 'gui.shared', 'frameworks', 'items',
+                     'gui.impl.battle', 'gui.impl.battle.random', 'gui.impl.lobby', 'gui.impl.lobby.battle_results',
+                     'skeletons', 'skeletons.gui'):
             module(name)
         self.bus = EventBus()
         self.lobby_left = Event()
         player_events = type('PlayerEvents', (), {})()
         player_events.onAccountBecomeNonPlayer = self.lobby_left
+        self.battle_loaded = player_events.onAvatarReady = Event()
+        self.battle_left = player_events.onAvatarBecomeNonPlayer = Event()
         module('PlayerEvents', g_playerEvents=player_events)
         lobby_event = type('LobbySimpleEvent', (), {'BATTLE_RESULTS_PROCESSED': 'processed'})
         shared = sys.modules['gui.shared']
@@ -269,6 +298,15 @@ class Game(object):
         resources = types.ModuleType('R')
         resources.mods = ResNode({LAYOUT: LAYOUT_ID} if gameface else {}, ('mods',))
         module('gui.impl.gen', R=resources)
+        self.hud = type('RandomHUDView', (Screen,), {'children': (1, 2)})
+        module('gui.impl.battle.random.hud', RandomHUDView=self.hud)
+        self.results_screen = type('RandomBattleResultsView', (Screen,), {'children': {5: None}, 'arenaUniqueID': 1})
+        module('gui.impl.lobby.battle_results.random_battle_results_view', RandomBattleResultsView=self.results_screen)
+        self.shown_results = {}
+        service = type('Service', (), {'getStatsCtrl': lambda _, arena_id: type('Ctrl', (), {
+            'getResults': lambda _: type('BattleResults', (), {'results': self.shown_results[arena_id]})})()})()
+        module('helpers', dependency=type('dependency', (), {'instance': staticmethod(lambda _: service)}))
+        module('skeletons.gui.battle_results', IBattleResultsService=object)
         module('gui.shared.system_factory', registerDynamicRandomHangarPresenters=self.presenters.__setitem__)
         if gameface:
             module('openwg_gameface', gf_mod_inject=gf_mod_inject)
@@ -288,3 +326,6 @@ class Game(object):
     def enter_battle(self):
         self.lobby_left()
         self.engine.current = Avatar()
+        screen = self.hud()
+        screen.popup = screen.open()
+        return screen

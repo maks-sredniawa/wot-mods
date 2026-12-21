@@ -19,15 +19,22 @@ def from_results(results, tank_name):
     }
 
 
-def without_costs(message_data, tank_name):
-    """What the battle message alone tells: the earned credits, never a profit."""
+def only_tank(vehicles):
+    """The one tank of a battle, or None when there were several."""
+    tanks = [intCD for intCD in vehicles if intCD != 'avatar']
+    return tanks[0] if len(tanks) == 1 else None
+
+
+def from_message(message_data, tank_name, costs=None):
+    """What the battle message tells. It has no costs, so without them there is no profit either."""
     is_winner = message_data.get('isWinner', 0)
+    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0)
     return {
         'tank': _tanks(message_data.get('playerVehicles') or {}, tank_name),
         'outcome': WIN if is_winner > 0 else DEFEAT if is_winner < 0 else DRAW,
-        'earned': message_data.get('credits', 0) - message_data.get('creditsToDraw', 0),
-        'costs': None,
-        'profit': None,
+        'earned': earned,
+        'costs': costs,
+        'profit': None if costs is None else earned - costs,
     }
 
 
