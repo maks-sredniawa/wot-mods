@@ -53,7 +53,7 @@ function build(content) {
     const block = el("mfbp-block");
     block.appendChild(el("mfbp-word", loss ? "LOSS" : "PROFIT"));
     if (known) {
-        const amount = (loss ? "\u2212" : "+") + digits(content.profit);
+        const amount = (loss ? "\u2013" : "+") + digits(content.profit);
         block.appendChild(el("mfbp-amount mfbp-amount--" + amountSize(amount), amount));
     } else {
         block.appendChild(el("mfbp-counting", "Counting costs"));
@@ -66,7 +66,7 @@ function build(content) {
     title.appendChild(el("mfbp-outcome", (content.tank ? "\u00a0\u00b7 " : "") + content.outcome));
     side.appendChild(title);
     side.appendChild(row("Earned", digits(content.earned)));
-    side.appendChild(known ? row("Costs", (content.costs ? "\u2212" : "") + digits(content.costs))
+    side.appendChild(known ? row("Costs", (content.costs ? "\u2013" : "") + digits(content.costs))
         : row("Costs", "not known yet", true));
     toast.appendChild(side);
     return toast;
