@@ -12,13 +12,19 @@ Copy `maksforge.ping_distance_<version>.wotmod` into `World_of_Tanks/mods/<game 
 
 ## Build
 
+From the top of the repository, with `zip` and Python 2.7, the game's script runtime (`pyenv install 2.7.18`, or set `PYTHON27`):
+
 ```sh
-./build.sh                       # needs zip and Python 2.7: pyenv 2.7.18, or set PYTHON27
-python3 tests/test_patch.py
+./build.sh ping-distance                     # dist/maksforge.ping_distance_<version>.wotmod
+./test.sh ping-distance
 ```
+
+## Release
+
+Bump `<version>` in `src/meta.xml`, merge, then push a tag `ping-distance-v<version>`. CI builds the `.wotmod` and attaches it to a GitHub release.
 
 ## Support
 
-Questions and bug reports: open an issue at https://github.com/maks-sredniawa/wot-ping-distance/issues or write to wotmods.support@maksforge.com. For a bug, include your game version and `game.log` from the game folder.
+Questions and bug reports: open an issue at https://github.com/maks-sredniawa/wot-mods/issues or write to wotmods.support@maksforge.com. For a bug, include your game version and `game.log` from the game folder.
 
 This is a free fan-made mod by MaksForge. It is not affiliated with or endorsed by Wargaming.

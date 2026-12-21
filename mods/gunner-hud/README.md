@@ -182,18 +182,17 @@ To move the panel, the aim timer, the armor penetration estimate or the stance a
 
 ## Build
 
-Needs Python 2.7, the game's script runtime (for example `pyenv install 2.7.18`).
+From the top of the repository, with `zip` and Python 2.7, the game's script runtime (`pyenv install 2.7.18`, or set `PYTHON27`):
 
 ```sh
-./build.sh                                   # dist/maksforge.gunner_hud_<version>.wotmod
-./bundle.sh 2.4.2.2                          # the same with GUIFlash, as a zip for that game version
-python2.7 tests/test_schedule.py
-python2.7 tests/test_aim.py
-python2.7 tests/test_mod_smoke.py
-python2.7 tests/test_penetration.py
+./build.sh gunner-hud                        # dist/maksforge.gunner_hud_<version>.wotmod
+mods/gunner-hud/bundle.sh 2.4.2.2          # the same with GUIFlash, as a zip for that game version
+./test.sh gunner-hud
 ```
 
-Run each test file on its own: they stub the same game modules.
+## Release
+
+Bump `<version>` in `src/meta.xml`, merge, then push a tag `gunner-hud-v<version>`. CI builds the `.wotmod` and attaches it to a GitHub release.
 
 ## How it works
 
@@ -201,6 +200,6 @@ Run each test file on its own: they stub the same game modules.
 
 ## Support
 
-Questions and bug reports: open an issue in this repository or write to wotmods.support@maksforge.com.
+Questions and bug reports: open an issue at https://github.com/maks-sredniawa/wot-mods/issues or write to wotmods.support@maksforge.com.
 
 This is a free fan-made mod by MaksForge. It is not affiliated with or endorsed by Wargaming.

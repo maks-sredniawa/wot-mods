@@ -4,11 +4,11 @@ set -euo pipefail
 GUIFLASH_VERSION="0.6.7"
 GUIFLASH_SHA256="a5943b9d5bb50baa30a776dc9dfceb799b61f2df1dcde5d875e793b3fee54830"
 
-GAME_VERSION="${1:?usage: ./bundle.sh <game version>, for example 2.4.2.2}"
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-MOD="$("$ROOT/build.sh")"
+GAME_VERSION="${1:?usage: mods/gunner-hud/bundle.sh <game version>, for example 2.4.2.2}"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+MOD="$("$REPO/build.sh" gunner-hud)"
 GUIFLASH="gambiter.guiflash_${GUIFLASH_VERSION}.wotmod"
-STAGE="$ROOT/build/bundle"
+STAGE="$REPO/build/gunner-hud/bundle"
 MODS="$STAGE/mods/$GAME_VERSION"
 OUT="${MOD%.wotmod}_wot_${GAME_VERSION}_with_GUIFlash.zip"
 

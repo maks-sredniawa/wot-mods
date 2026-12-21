@@ -34,19 +34,19 @@ Restart the client after editing the file by hand. The file wins over what the w
 
 ## Build
 
-Needs `zip` and Python 2.7, the game's script runtime (`pyenv install 2.7.18`, or set `PYTHON27`).
+From the top of the repository, with `zip` and Python 2.7, the game's script runtime (`pyenv install 2.7.18`, or set `PYTHON27`):
 
 ```sh
-./build.sh                                   # dist/maksforge.garage_filter_extras_<version>.wotmod
-python2.7 -m unittest discover -s tests
+./build.sh garage-filter-extras              # dist/maksforge.garage_filter_extras_<version>.wotmod
+./test.sh garage-filter-extras
 ```
 
 ## Release
 
-Bump `<version>` in `src/meta.xml`, merge, then push a tag `v<version>`. CI builds the `.wotmod` and attaches it to a GitHub release.
+Bump `<version>` in `src/meta.xml`, merge, then push a tag `garage-filter-extras-v<version>`. CI builds the `.wotmod` and attaches it to a GitHub release.
 
 ## Support
 
-Questions and bug reports: open an issue at https://github.com/maks-sredniawa/wot-garage-filter-extras/issues or write to wotmods.support@maksforge.com. For a bug, include your game version and `game.log` from the game folder.
+Questions and bug reports: open an issue at https://github.com/maks-sredniawa/wot-mods/issues or write to wotmods.support@maksforge.com. For a bug, include your game version and `game.log` from the game folder.
 
 This is a free fan-made mod by MaksForge. It is not affiliated with or endorsed by Wargaming.
