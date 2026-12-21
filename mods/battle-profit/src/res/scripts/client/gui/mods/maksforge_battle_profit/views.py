@@ -111,10 +111,20 @@ class PopupView(_View):
 class ResultsView(_View):
     MODEL = ResultsModel
 
-    def __init__(self, layoutID, summary):
+    def __init__(self, layoutID, summary, on_shown):
         super(ResultsView, self).__init__(layoutID)
         self.__summary = summary
+        self.__on_shown = on_shown
 
     def _onLoading(self, *args, **kwargs):
         super(ResultsView, self)._onLoading(*args, **kwargs)
         self.show(json.dumps(self.__summary))
+
+    def _getEvents(self):
+        return super(ResultsView, self)._getEvents() + ((self.viewModel.onShown, self.__onShown),)
+
+    def __onShown(self, args=None):
+        try:
+            self.__on_shown()
+        except Exception:
+            LOG_CURRENT_EXCEPTION()

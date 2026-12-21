@@ -25,7 +25,7 @@ def install(settings, on_garage_opened):
     if battle and settings['hide_game_notice']:
         _attempt(_hide_game_notice, battle)
     if settings['results_screen']:
-        _attempt(_add_to_results_screen, layout_id)
+        _attempt(_add_to_results_screen, layout_id, garage)
     return garage, battle
 
 
@@ -61,13 +61,14 @@ def _hide_game_notice(battle):
     BattleNotifier.resultsNotificationReceived = received
 
 
-def _add_to_results_screen(layout_id):
+def _add_to_results_screen(layout_id, garage):
     from gui.impl.lobby.battle_results.random_battle_results_view import RandomBattleResultsView
     from gui.mods.maksforge_battle_profit import views
 
     def make(screen):
-        summary = _shown_battle(screen.arenaUniqueID)
-        return summary and views.ResultsView(layout_id, summary)
+        arena_id = screen.arenaUniqueID
+        summary = _shown_battle(arena_id)
+        return summary and views.ResultsView(layout_id, summary, lambda: garage.skip(arena_id))
 
     _add_child(RandomBattleResultsView, layout_id, make)
 

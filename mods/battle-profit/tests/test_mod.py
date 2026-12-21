@@ -444,6 +444,53 @@ class ResultsScreenTest(ModTest):
         content = self.content(view)
         self.assertEqual((content['earned'], content['costs'], content['profit']), (205744, 46930, 158814))
 
+    def see_results(self, arena_id=1):
+        self.game.shown_results[arena_id] = battle()
+        screen = self.game.results_screen()
+        screen.arenaUniqueID = arena_id
+        view = screen.open()
+        view.viewModel.onShown({})
+        return screen
+
+    def test_a_battle_seen_there_does_not_pop_up_in_the_garage(self):
+        self.start()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.game.open_garage().destroy()
+        self.see_results().close()
+        self.assertIsNone(self.content(self.game.open_garage()))
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_nor_when_its_costs_come_in_later(self):
+        self.start()
+        self.receive(message_data())
+        view = self.game.open_garage()
+        self.see_results()
+        self.answer(1, battle())
+        self.game.engine.advance(10)
+        self.assertIsNone(self.content(view))
+        self.assertIn('profit 158814', self.game.log.notes[-1])
+
+    def test_it_takes_away_the_pop_up_already_showing_but_no_other(self):
+        self.start()
+        view = self.game.open_garage()
+        for arena_id in (1, 2):
+            self.answer(arena_id, battle())
+            self.receive(message_data(arena_id))
+        self.see_results(1)
+        self.assertEqual(self.content(view)['id'], '2')
+        self.see_results(3)
+        self.assertEqual(self.content(view)['id'], '2')
+
+    def test_a_results_screen_that_did_not_show_the_profit_leaves_the_pop_up(self):
+        self.start()
+        self.game.shown_results[1] = battle()
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.game.results_screen().open()
+        self.assertEqual(self.content(view)['profit'], 158814)
+
     def test_the_game_keeps_its_own_screen_when_the_battle_is_unreadable(self):
         self.start()
         screen = self.game.results_screen()

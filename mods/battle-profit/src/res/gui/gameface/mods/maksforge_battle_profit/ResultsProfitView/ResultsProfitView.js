@@ -7,8 +7,12 @@ const LOOK_MS = 100;
 
 const model = ModelObserver(MODEL_NAME);
 
+function send(command, args) {
+    try { model.model[command](args); } catch (e) {}
+}
+
 function log(level, msg) {
-    try { model.model.onJsLog({ level: level, msg: String(msg) }); } catch (e) {}
+    send("onJsLog", { level: level, msg: String(msg) });
 }
 
 function el(className, text) {
@@ -51,6 +55,7 @@ function draw() {
         gameNumber.style.opacity = "0";
         document.querySelector(ROW).classList.add("mfbp-result-room");
         log("info", "profit is on the results screen");
+        send("onShown", {});
     }
     if (credits.querySelector('[class*="Currency_icon__visible_"]')) result.classList.add("mfbp-result--in");
 }

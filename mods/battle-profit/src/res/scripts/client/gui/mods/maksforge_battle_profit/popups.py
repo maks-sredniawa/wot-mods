@@ -81,6 +81,18 @@ class GaragePopups(Popups):
     def __init__(self, seconds, on_opened):
         super(GaragePopups, self).__init__('garage', seconds)
         self._on_opened = on_opened
+        self._skipped = set()
+
+    def show(self, battle_id, summary):
+        if battle_id not in self._skipped:
+            super(GaragePopups, self).show(battle_id, summary)
+
+    def skip(self, battle_id):
+        self._skipped.add(battle_id)
+        first = self._queue[0] if self._queue else None
+        self._queue[:] = [entry for entry in self._queue if entry[0] != battle_id]
+        if first and first not in self._queue:
+            self._render()
 
     def attach(self, view):
         super(GaragePopups, self).attach(view)
