@@ -22,8 +22,8 @@
 }
 
 .mfbp-toast--battle {
-  top: 461rem; /* below the enemy team list */
-  right: 16rem;
+  top: 461rem; /* below the player's team list, where the game shows its own notice */
+  left: 16rem;
   background-color: rgba(11, 15, 32, 0.78);
 }
 
