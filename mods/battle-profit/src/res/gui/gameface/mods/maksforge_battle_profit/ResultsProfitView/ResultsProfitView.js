@@ -30,10 +30,10 @@ function build(battle, gameNumber) {
     const loss = battle.profit < 0;
     const result = el("mfbp-result");
     result.appendChild(el(gameNumber.className + " mfbp-result-number", (loss ? "\u2212" : "+") + digits(battle.profit)));
-    const line = el("mfbp-result-line");
-    line.appendChild(el("mfbp-result-word", loss ? "Loss" : "Profit"));
-    [["earned", battle.earned], ["costs", battle.costs]].forEach(function (part) {
-        line.appendChild(el("mfbp-result-label", "\u00a0\u00a0\u00b7\u00a0\u00a0" + part[0] + "\u00a0"));
+    result.appendChild(el("mfbp-result-text mfbp-result-word", loss ? "Loss" : "Profit"));
+    const line = el("mfbp-result-text mfbp-result-line");
+    [["Earned", battle.earned], ["\u00a0\u00a0\u00b7\u00a0\u00a0costs", battle.costs]].forEach(function (part) {
+        line.appendChild(el("mfbp-result-label", part[0] + "\u00a0"));
         line.appendChild(el("mfbp-result-value", digits(part[1])));
     });
     result.appendChild(line);
