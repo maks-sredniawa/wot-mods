@@ -1,0 +1,345 @@
+"""Runs the mod against stubbed game modules (Python 2.7 or 3). The battles' credits and costs are from real ones."""
+import importlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import game_stubs
+
+CONFIG_PATH = os.path.join('mods', 'configs', 'maksforge.battle_profit', 'config.json')
+BIG_ARENA_ID = 2374812188556224233
+
+
+def personal(credits, repair, load, equip, team=1, to_draw=0):
+    return {'credits': credits, 'creditsToDraw': to_draw, 'autoRepairCost': repair, 'autoLoadCost': load, 'autoEquipCost': equip, 'team': team}
+
+
+def battle(winner=1, vehicles=None):
+    return {'common': {'winnerTeam': winner},
+            'personal': dict(vehicles or {55185: personal(205744, 16300, (10630, 0), (20000, 0, 0))}, avatar={'credits': 205744})}
+
+
+def message_data(arena_id=1, credits=205744, is_winner=1, tank=55185):
+    return {'arenaUniqueID': arena_id, 'credits': credits, 'isWinner': is_winner, 'playerVehicles': {tank: {}}}
+
+
+def with_later_clock(module, seconds):
+    now = module.time.time() + seconds
+    module.time = type('Clock', (), {'time': staticmethod(lambda: now)})
+
+
+class ModTest(unittest.TestCase):
+
+    def setUp(self):
+        self.cwd = os.getcwd()
+        self.tmp = tempfile.mkdtemp()
+        os.chdir(self.tmp)
+        self.mod = None
+
+    def tearDown(self):
+        if self.mod:
+            self.mod.fini()
+        os.chdir(self.cwd)
+        shutil.rmtree(self.tmp)
+
+    def start(self, config=None, gameface=True):
+        self.game = game_stubs.Game(gameface)
+        if config is not None:
+            os.makedirs(os.path.dirname(CONFIG_PATH))
+            with open(CONFIG_PATH, 'w') as f:
+                f.write(config if isinstance(config, str) else json.dumps(config))
+        self.mod = importlib.import_module('gui.mods.mod_maksforge_battle_profit')
+        self.mod.init()
+
+    def answer(self, arena_id, results, code=1):
+        self.game.engine.account.battleResultsCache.answers[arena_id] = (code, results)
+
+    def receive(self, data, **kwargs):
+        self.game.messages(7, game_stubs.Message(data, **kwargs))
+
+    def content(self, view):
+        text = view.viewModel.getContent()
+        return json.loads(text) if text else None
+
+    def show_for(self, view, seconds):
+        view.viewModel.onShown({'id': self.content(view)['id']})
+        with_later_clock(importlib.import_module('gui.mods.maksforge_battle_profit.toast'), seconds)
+
+    def finish(self, view):
+        view.viewModel.onDone({'id': self.content(view)['id']})
+
+
+class ProfitTest(ModTest):
+
+    def test_profit_is_what_is_left_after_repair_ammo_and_consumables(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.assertEqual(self.content(view), {
+            'id': '1', 'seconds': 6, 'tank': 'Kolczatka', 'outcome': 'Victory',
+            'earned': 205744, 'costs': 46930, 'profit': 158814})
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_costs_above_the_income_are_a_loss(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle(winner=2, vehicles={67601: personal(30000, 21500, (4036, 0), (20000, 0, 0))}))
+        self.receive(message_data())
+        self.assertEqual((self.content(view)['profit'], self.content(view)['outcome']), (-15536, 'Defeat'))
+
+    def test_gold_and_bonds_spent_are_not_credits(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle(vehicles={67601: personal(1000, 0, (100, 50), (200, 7, 9))}))
+        self.receive(message_data())
+        self.assertEqual(self.content(view)['costs'], 300)
+
+    def test_two_real_battles_add_up_to_the_change_in_the_players_balance(self):
+        self.start()
+        profit = importlib.import_module('gui.mods.maksforge_battle_profit.profit')
+        battles = ({55185: personal(166084, 11110, (10143, 0), (20000, 0, 0))},
+                   {67601: personal(97253, 21400, (9081, 0), (20000, 0, 0))})
+        total = sum(profit.from_results(battle(vehicles=v), str)['profit'] for v in battles)
+        self.assertEqual(total, 171603)
+
+    def test_credits_the_game_takes_back_are_not_earned(self):
+        self.start()
+        view = self.game.open_garage()
+        self.receive(dict(message_data(credits=1000), creditsToDraw=200))
+        self.game.engine.advance(1.6)
+        self.assertEqual(self.content(view)['earned'], 800)
+        self.answer(1, battle(vehicles={67601: personal(1000, 100, (0, 0), (0, 0, 0), to_draw=200)}))
+        self.game.engine.advance(2)
+        self.assertEqual((self.content(view)['earned'], self.content(view)['profit']), (800, 700))
+
+    def test_no_winner_is_a_draw(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle(winner=0))
+        self.receive(message_data())
+        self.assertEqual(self.content(view)['outcome'], 'Draw')
+
+    def test_several_tanks_are_added_up(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle(vehicles={67601: personal(1000, 100, (0, 0), (0, 0, 0)), 55185: personal(500, 50, (0, 0), (0, 0, 0))}))
+        self.receive(message_data())
+        self.assertEqual((self.content(view)['tank'], self.content(view)['profit']), ('2 tanks', 1350))
+
+
+class WaitingForCostsTest(ModTest):
+
+    def test_earned_credits_are_never_shown_as_profit(self):
+        self.start()
+        view = self.game.open_garage()
+        self.receive(message_data(is_winner=-1))
+        self.assertIsNone(self.content(view))
+        self.game.engine.advance(1.6)
+        content = self.content(view)
+        self.assertEqual((content['earned'], content['costs'], content['profit'], content['outcome']), (205744, None, None, 'Defeat'))
+
+    def test_the_same_pop_up_gets_the_profit_when_the_costs_arrive(self):
+        self.start()
+        view = self.game.open_garage()
+        self.receive(message_data())
+        self.game.engine.advance(1.6)
+        self.answer(1, battle())
+        self.game.engine.advance(2)
+        self.assertEqual((self.content(view)['id'], self.content(view)['profit']), ('1', 158814))
+        self.finish(view)
+        self.assertIsNone(self.content(view))
+
+    def test_costs_that_come_after_the_pop_up_closed_open_it_again(self):
+        self.start()
+        view = self.game.open_garage()
+        self.receive(message_data())
+        self.game.engine.advance(1.6)
+        self.finish(view)
+        self.answer(1, battle())
+        self.game.engine.advance(2)
+        self.assertEqual(self.content(view)['profit'], 158814)
+
+    def test_the_game_gets_its_results_screen_first(self):
+        self.start()
+        cache = self.game.engine.account.battleResultsCache
+        cache.latency = 3
+        self.answer(1, battle())
+        self.receive(message_data())
+        view = self.game.open_garage(results_processed=False)
+        game_answers = []
+        cache.get(1, lambda code, results: game_answers.append(code))
+        self.game.engine.advance(3)
+        self.assertEqual((game_answers, cache.asked), ([1], [1]))
+        self.game.results_processed()
+        self.game.engine.advance(3)
+        self.assertEqual(self.content(view)['profit'], 158814)
+
+    def test_without_the_games_signal_it_asks_after_a_while(self):
+        self.start()
+        self.answer(1, battle())
+        self.receive(message_data())
+        view = self.game.open_garage(results_processed=False)
+        self.game.engine.advance(9)
+        self.assertIsNone(self.content(view))
+        self.game.engine.advance(1)
+        self.assertEqual(self.content(view)['profit'], 158814)
+
+    def test_the_wait_starts_again_after_every_battle(self):
+        self.start()
+        garage = self.game.open_garage()
+        garage.destroy()
+        self.game.enter_battle()
+        self.game.engine.current = self.game.engine.account
+        self.receive(message_data())
+        self.assertEqual(self.game.engine.account.battleResultsCache.asked, [])
+
+    def test_a_battle_whose_results_screen_opened_shows_in_the_next_garage(self):
+        self.start()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.game.open_garage(results_processed=False).destroy()
+        self.game.results_processed()
+        self.game.engine.advance(60)
+        self.assertEqual(self.content(self.game.open_garage(results_processed=False))['profit'], 158814)
+
+    def test_it_stops_asking_after_a_while(self):
+        self.start()
+        self.game.open_garage()
+        self.receive(message_data())
+        self.game.engine.advance(600)
+        self.assertEqual(len(self.game.engine.account.battleResultsCache.asked), 15)
+
+    def test_a_battle_that_ends_during_the_next_one_shows_in_the_garage(self):
+        self.start()
+        self.game.enter_battle()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.game.engine.advance(300)
+        view = self.game.open_garage()
+        self.assertEqual(self.content(view)['profit'], 158814)
+        self.assertEqual(self.game.log.exceptions, 0)
+
+
+class PopUpTest(ModTest):
+
+    def test_battles_show_one_after_another(self):
+        self.start()
+        self.game.enter_battle()
+        for arena_id in (9, 3):
+            self.answer(arena_id, battle())
+            self.receive(message_data(arena_id))
+        view = self.game.open_garage()
+        self.assertEqual(self.content(view)['id'], '9')
+        self.finish(view)
+        self.assertEqual(self.content(view)['id'], '3')
+
+    def test_the_battle_id_survives_javascript(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(BIG_ARENA_ID, battle())
+        self.receive(message_data(BIG_ARENA_ID))
+        self.assertEqual(self.content(view)['id'], '2374812188556224233')
+
+    def test_the_same_message_twice_is_one_pop_up(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.receive(message_data())
+        self.finish(view)
+        self.assertIsNone(self.content(view))
+
+    def test_old_messages_sent_again_after_a_restart_are_ignored(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data(), sentTime=time.time() - 3600)
+        self.assertIsNone(self.content(view))
+
+    def test_other_messages_are_ignored(self):
+        self.start()
+        self.game.open_garage()
+        self.receive(message_data(), type=5)
+        self.receive(None)
+        self.assertEqual(self.game.engine.account.battleResultsCache.asked, [])
+
+    def test_leaving_the_garage_at_once_shows_it_again_later(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.show_for(view, 1)
+        view.destroy()
+        toast = importlib.import_module('gui.mods.maksforge_battle_profit.toast')
+        with_later_clock(toast, 60)
+        self.assertEqual(self.content(self.game.open_garage())['id'], '1')
+
+    def test_battles_from_long_ago_are_dropped(self):
+        self.start()
+        self.game.open_garage().destroy()
+        self.answer(1, battle())
+        self.receive(message_data())
+        with_later_clock(importlib.import_module('gui.mods.maksforge_battle_profit.toast'), 3600)
+        self.assertIsNone(self.content(self.game.open_garage()))
+
+    def test_a_pop_up_already_read_does_not_come_back(self):
+        self.start()
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.show_for(view, 4)
+        view.destroy()
+        self.assertIsNone(self.content(self.game.open_garage()))
+
+
+class StartTest(ModTest):
+
+    def test_first_start_writes_default_config(self):
+        self.start()
+        with open(CONFIG_PATH) as f:
+            self.assertEqual(json.load(f), {'enabled': True, 'seconds': 6})
+
+    def test_seconds_come_from_the_config(self):
+        self.start({'seconds': 10, 'typo': 1})
+        view = self.game.open_garage()
+        self.answer(1, battle())
+        self.receive(message_data())
+        self.assertEqual(self.content(view)['seconds'], 10)
+
+    def test_unusable_seconds_fall_back_to_the_default(self):
+        for value in ('8', 0, -1, 61, True, None):
+            shutil.rmtree('mods', ignore_errors=True)
+            self.start({'seconds': value})
+            view = self.game.open_garage()
+            self.answer(1, battle())
+            self.receive(message_data())
+            self.assertEqual(self.content(view)['seconds'], 6)
+
+    def test_disabled_does_nothing(self):
+        self.start({'enabled': False})
+        self.assertEqual((self.game.presenters, self.game.messages.handlers), ({}, []))
+
+    def test_broken_config_falls_back_to_defaults(self):
+        self.start('{not json')
+        self.assertEqual((len(self.game.messages.handlers), self.game.log.exceptions), (1, 1))
+
+    def test_without_openwg_gameface_it_stays_off_and_says_why(self):
+        self.start(gameface=False)
+        self.assertEqual(self.game.messages.handlers, [])
+        self.assertIn('OpenWG Gameface is not installed', self.game.log.errors[0])
+
+    def test_fini_unsubscribes(self):
+        self.start()
+        self.mod.fini()
+        self.assertEqual((self.game.messages.handlers, self.game.lobby_left.handlers, self.game.bus.listeners), ([], [], []))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -5,6 +5,7 @@ Free mods for World of Tanks, each installed on its own.
 | Mod | What it does |
 | --- | --- |
 | [Gunner HUD](mods/gunner-hud/) | Aim timer with the dual accuracy cooldown, reload times for every shell, magazine damage, gun heat and an armor penetration estimate |
+| [Battle Profit](mods/battle-profit/) | Shows what each battle really earned after repairs, ammunition and consumables, in a pop-up in the garage |
 | [Garage Filter Extras](mods/garage-filter-extras/) | Hides rented tanks from the garage and can show only tanks that are not premium |
 | [Ping Distance](mods/ping-distance/) | Keeps the distance visible on map position pings, not only while aiming at them |
 

@@ -1,0 +1,129 @@
+.mfbp-toast {
+  display: flex;
+  position: absolute;
+  right: 310rem; /* the game's own notifications fill the 300rem along the right edge */
+  z-index: 100;
+  width: 36.8em;
+  height: 8.8em;
+  font-family: Warhelios, Arial, sans-serif;
+  font-size: 10rem;
+  line-height: 1.2;
+  border-radius: 0.6em;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(2.8em);
+  pointer-events: none;
+}
+
+.mediaExtraLarge .mfbp-toast {
+  font-size: 13.3rem;
+}
+
+.mfbp-toast--in {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.mfbp-toast--out {
+  opacity: 0;
+  transform: translateX(1.6em);
+  transition: opacity 0.4s ease-in, transform 0.4s ease-in;
+}
+
+.mfbp-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18.8em;
+  padding: 0 1.6em;
+  box-sizing: border-box;
+  color: #fff;
+}
+
+.mfbp-toast--profit .mfbp-block {
+  background-color: #1b6e4b;
+}
+
+.mfbp-toast--loss .mfbp-block {
+  background-color: #a63a2b;
+}
+
+.mfbp-toast--unknown .mfbp-block {
+  background-color: #3b414b;
+}
+
+.mfbp-word {
+  font-size: 1.3em;
+  font-weight: 700;
+}
+
+.mfbp-amount {
+  font-weight: 700;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.mfbp-amount--short {
+  font-size: 4.4em;
+}
+
+.mfbp-amount--hundred-thousands {
+  font-size: 4em;
+}
+
+.mfbp-amount--millions {
+  font-size: 3.4em;
+}
+
+.mfbp-counting {
+  font-size: 2.2em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mfbp-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0 1.6em;
+  box-sizing: border-box;
+  background-color: #262a32;
+  color: #f2f3f5;
+}
+
+.mfbp-title {
+  display: flex;
+  font-size: 1.5em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mfbp-tank {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mfbp-outcome {
+  flex-shrink: 0;
+}
+
+.mfbp-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4em;
+}
+
+.mfbp-label {
+  font-size: 1.5em;
+  color: #a9afb8;
+}
+
+.mfbp-value {
+  font-size: 1.5em;
+  font-weight: 700;
+}

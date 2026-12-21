@@ -1,0 +1,6 @@
+<root>
+	<id>maksforge.battle_profit</id>
+	<version>0.1.0</version>
+	<name>Battle Profit</name>
+	<description>Shows the real credit profit of each battle, after repairs, ammunition and consumables, in a small pop-up in the garage.</description>
+</root>
