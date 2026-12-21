@@ -39,6 +39,9 @@ class Popups(object):
         self._queue[:] = [entry for entry in self._queue if time.time() - entry[2] < MAX_AGE_SECONDS]
         self._render()
 
+    def is_open(self):
+        return bool(self._views)
+
     def detach(self, view):
         self._views.discard(view)
         if self._views:

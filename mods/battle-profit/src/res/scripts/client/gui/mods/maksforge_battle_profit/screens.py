@@ -22,6 +22,8 @@ def install(settings, on_garage_opened):
     battle = popups.BattlePopups(config.seconds(settings, 'battle_seconds')) if settings['battle_popup'] else None
     if battle and not _attempt(_add_to_battle, layout_id, battle):
         battle = None
+    if battle and settings['hide_game_notice']:
+        _attempt(_hide_game_notice, battle)
     if settings['results_screen']:
         _attempt(_add_to_results_screen, layout_id)
     return garage, battle
@@ -46,6 +48,17 @@ def _add_to_battle(layout_id, battle):
     from gui.impl.battle.random.hud import RandomHUDView
     from gui.mods.maksforge_battle_profit import views
     _add_child(RandomHUDView, layout_id, lambda _: views.PopupView(layout_id, battle))
+
+
+def _hide_game_notice(battle):
+    from gui.Scaleform.daapi.view.battle.shared.battle_notifier import BattleNotifier
+    original = BattleNotifier.resultsNotificationReceived
+
+    def received(notifier, message):
+        if not battle.is_open():
+            original(notifier, message)
+
+    BattleNotifier.resultsNotificationReceived = received
 
 
 def _add_to_results_screen(layout_id):

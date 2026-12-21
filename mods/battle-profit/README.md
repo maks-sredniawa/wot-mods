@@ -3,7 +3,7 @@
 A World of Tanks mod that shows the real credit profit of each battle, after repairs, ammunition and consumables: in the garage, during the next battle and on the results screen.
 
 - **In the garage**, a small see-through pop-up slides in beside the game's own notifications with the profit or loss, the tank, the outcome, what you earned and what it cost.
-- **During the next battle**, when the one you left early ends, a smaller one fades in under the enemy team list for a few seconds.
+- **During the next battle**, when the one you left early ends, a smaller one fades in under the enemy team list for a few seconds. It replaces the game's own notice, which shows only the credits earned.
 - **On the results screen**, the big credits number is the profit, with what you earned and what it cost in a line below it.
 
 How it counts:
@@ -13,7 +13,7 @@ How it counts:
 - **Costs during a battle:** the game hands out the exact results only in the garage. Until then the mod adds up the repair, ammunition and consumables payments the game reports. When it reports none, the pop-up says *about* and uses the average of your last ten battles in that tank, kept in `mods/configs/maksforge.battle_profit/costs.json`.
 - **Costs not known yet:** the pop-up says *Counting costs* and never calls the earned credits profit.
 
-The mod reads only your own battle results. The game's own notification stays. All of this is for random battles and the main garage; other modes and their garages (Onslaught, Frontline, events) don't have it.
+The mod reads only your own battle results. The game's own notifications in the garage stay. All of this is for random battles and the main garage; other modes and their garages (Onslaught, Frontline, events) don't have it.
 
 ## Install
 
@@ -30,6 +30,7 @@ The mod writes `mods/configs/maksforge.battle_profit/config.json` the first time
 | `seconds` | `6` | How long the pop-up stays in the garage, from 1 to 60 |
 | `battle_popup` | `true` | The pop-up during the next battle |
 | `battle_seconds` | `4` | How long it stays there, from 1 to 60 |
+| `hide_game_notice` | `true` | Hides the game's own notice about the previous battle wherever the mod's pop-up shows instead |
 | `results_screen` | `true` | The profit on the results screen |
 
 ## Build

@@ -300,6 +300,13 @@ class Game(object):
         module('gui.impl.gen', R=resources)
         self.hud = type('RandomHUDView', (Screen,), {'children': (1, 2)})
         module('gui.impl.battle.random.hud', RandomHUDView=self.hud)
+        self.notices = notices = []
+        notifier = type('BattleNotifier', (), {'resultsNotificationReceived': lambda _, message: notices.append(message)})
+        for name in ('gui.Scaleform', 'gui.Scaleform.daapi', 'gui.Scaleform.daapi.view', 'gui.Scaleform.daapi.view.battle',
+                     'gui.Scaleform.daapi.view.battle.shared'):
+            module(name)
+        module('gui.Scaleform.daapi.view.battle.shared.battle_notifier', BattleNotifier=notifier)
+        self.notifier = notifier()
         self.results_screen = type('RandomBattleResultsView', (Screen,), {'children': {5: None}, 'arenaUniqueID': 1})
         module('gui.impl.lobby.battle_results.random_battle_results_view', RandomBattleResultsView=self.results_screen)
         self.shown_results = {}

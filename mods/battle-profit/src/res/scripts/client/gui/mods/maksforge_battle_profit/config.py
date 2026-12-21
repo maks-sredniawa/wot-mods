@@ -12,6 +12,7 @@ DEFAULTS = {
     'seconds': 6,
     'battle_popup': True,
     'battle_seconds': 4,
+    'hide_game_notice': True,
     'results_screen': True,
 }
 

@@ -406,6 +406,23 @@ class DuringTheNextBattleTest(ModTest):
         self.assertIsNone(screen.popup)
         self.assertEqual(self.game.log.exceptions, 0)
 
+    def test_the_games_own_notice_shows_only_where_the_pop_up_cannot(self):
+        self.start()
+        self.game.notifier.resultsNotificationReceived('no pop-up here')
+        screen = self.load_battle()
+        self.game.notifier.resultsNotificationReceived('hidden')
+        screen.close()
+        self.game.notifier.resultsNotificationReceived('no pop-up again')
+        self.assertEqual(self.game.notices, ['no pop-up here', 'no pop-up again'])
+
+    def test_the_games_own_notice_can_stay(self):
+        for config in ({'hide_game_notice': False}, {'battle_popup': False}):
+            shutil.rmtree('mods', ignore_errors=True)
+            self.start(config)
+            self.load_battle()
+            self.game.notifier.resultsNotificationReceived('kept')
+            self.assertEqual(self.game.notices, ['kept'])
+
     def test_an_unreadable_history_is_ignored(self):
         self.start()
         self.mod.fini()
@@ -445,7 +462,8 @@ class StartTest(ModTest):
         self.start()
         with open(CONFIG_PATH) as f:
             self.assertEqual(json.load(f), {
-                'enabled': True, 'seconds': 6, 'battle_popup': True, 'battle_seconds': 4, 'results_screen': True})
+                'enabled': True, 'seconds': 6, 'battle_popup': True, 'battle_seconds': 4,
+                'hide_game_notice': True, 'results_screen': True})
 
     def test_seconds_come_from_the_config(self):
         self.start({'seconds': 10, 'typo': 1})
