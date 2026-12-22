@@ -1,0 +1,177 @@
+import contextlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import wot
+
+GAME = {
+    'gui/panel.py': 'from gui.base import Base\nLIMIT = 5\nclass Panel(Base):\n    def draw(self, x):\n        return x\n'
+                    '    def other(self):\n        return 1\n',
+    'gui/base.py': 'class Base(object):\n    def _setString(self, i, v):\n        return v\n',
+    'gui/__init__.py': '',
+    'frameworks/__init__.py': 'from frameworks.model import Model\n',
+    'frameworks/model.py': 'class Model(object):\n    def fill(self):\n        return 1\n    def spare(self):\n        return 1\n',
+    'Events.py': 'class Events(object):\n    def __init__(self):\n        self.onReady = 1\n        self.onSpare = 1\n'
+                 'g_events = Events()\n',
+    'plugins.py': 'class Marker(object):\n    def __stick(self):\n        return 1\n',
+}
+MOD = '''
+import importlib
+import BigWorld
+from Events import g_events
+from frameworks import Model
+from gui.panel import LIMIT, Panel
+PATH = 'plugins'
+WHERE = 'gui.panel'
+
+
+def init():
+    g_events.onReady += 1
+    Model().fill()
+    Panel()._setString(0, '')
+    Panel.draw = None
+    getattr(importlib.import_module('plugins'), '_Marker__stick')
+'''
+
+
+class CheckTest(unittest.TestCase):
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        (self.root / 'game/res/packages').mkdir(parents=True)
+        source = self.root / 'repo/mods/mine/src'
+        source.mkdir(parents=True)
+        self.mod = source / 'mod.py'
+        self.mod.write_text(MOD)
+        (source / 'meta.xml').write_text('<root><id>maksforge.mine</id><version>1.0.0</version><name>Mine</name></root>')
+        for name, value in [('GAME', self.root / 'game'), ('REPO', self.root / 'repo'), ('KEPT', self.root / 'kept'),
+                            ('BASELINE', self.root / 'kept/baseline.json'), ('STAGE', self.root / 'stage')]:
+            patch = mock.patch.object(wot, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.game('1.0.0.0', {})
+        self.accept()
+
+    def game(self, version, changes, gone=()):
+        (self.root / 'game/version.xml').write_text('<version> v.%s #1 </version>' % version)
+        files = {name: text for name, text in dict(GAME, **changes).items() if name not in gone}
+        plain = self.root / 'plain'
+        for name, text in files.items():
+            (plain / name).parent.mkdir(parents=True, exist_ok=True)
+            (plain / name).write_text(text)
+        compiled = subprocess.run([wot.python27(), '-c', 'import json, py_compile, sys\n'
+                                   'for name in sys.argv[2:]: py_compile.compile(sys.argv[1] + "/" + name, doraise=True)',
+                                   str(plain)] + list(files), capture_output=True, text=True)
+        self.assertEqual(compiled.stderr, '')
+        with zipfile.ZipFile(wot.scripts_package(), 'w') as package:
+            for name in files:
+                package.write(plain / (name + 'c'), 'scripts/client/' + name + 'c')
+
+    def accept(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            wot.cmd_accept(None)
+
+    def check(self):
+        return wot.compare(wot.baseline()['mods'].get('mine'), wot.fingerprints()['mine'])
+
+    def replaced(self, name, old, new):
+        self.assertIn(old, GAME[name])
+        return {name: GAME[name].replace(old, new)}
+
+    def test_the_same_game_is_the_same(self):
+        self.assertEqual(self.check(), ('SAME', []))
+
+    def test_a_part_the_mod_does_not_use_is_only_nearby(self):
+        self.game('2', self.replaced('gui/base.py', 'return v', 'return v\n    def new(self):\n        return 2'))
+        self.assertEqual(self.check()[0], 'NEARBY')
+        self.game('2', self.replaced('Events.py', 'self.onSpare = 1', 'self.onSpare = 2'))
+        self.assertEqual(self.check()[0], 'NEARBY')
+
+    def test_a_removed_module_is_broken_and_cannot_be_accepted(self):
+        for name in ('Events.py', 'gui/panel.py'):
+            self.game('2', {}, gone=[name])
+            verdict, lines = self.check()
+            self.assertEqual((name, verdict), (name, 'BROKEN'))
+            self.assertIn('missing from the game: ' + name[:-3].replace('/', '.'), lines)
+            with self.assertRaises(SystemExit):
+                self.accept()
+        self.assertEqual(wot.baseline()['game'], '1.0.0.0')
+
+    def test_a_removed_module_the_mod_only_names_in_a_string_is_noticed(self):
+        self.mod.write_text(MOD.replace("'plugins'", "'gui.plugins'"))
+        self.game('1', {'gui/plugins.py': GAME['plugins.py']})
+        self.accept()
+        self.game('2', {}, gone=['plugins.py'])
+        self.assertEqual(self.check(), ('BROKEN', ['missing from the game: gui.plugins']))
+
+    def test_a_removed_name_is_broken(self):
+        self.game('2', self.replaced('gui/panel.py', 'class Panel', 'class Board'))
+        self.assertIn('missing from the game: gui.panel.Panel', self.check()[1])
+        self.game('2', self.replaced('gui/panel.py', 'LIMIT = 5', ''))
+        self.assertIn('missing from the game: gui.panel.LIMIT', self.check()[1])
+
+    def test_a_removed_attribute_is_a_change(self):
+        self.game('2', self.replaced('Events.py', 'onReady', 'onStarted'))
+        self.assertEqual(self.check()[0], 'CHANGED')
+        self.assertIn('no longer mentioned: Events: onReady', self.check()[1])
+
+    def test_a_new_value_of_an_imported_constant_is_a_change(self):
+        self.game('2', self.replaced('gui/panel.py', 'LIMIT = 5', 'LIMIT = 6'))
+        self.assertEqual(self.check(), ('CHANGED', ['changed: gui.panel: <module level>']))
+
+    def test_a_change_behind_a_re_export_is_seen(self):
+        self.game('2', self.replaced('frameworks/model.py', 'def fill(self)', 'def fill(self, now)'))
+        self.assertIn('changed: frameworks.model: Model.fill', self.check()[1])
+
+    def test_a_change_in_a_base_class_is_seen(self):
+        self.game('2', self.replaced('gui/base.py', '_setString', '_setText'))
+        self.assertIn('no longer mentioned: gui.base: _setString', self.check()[1])
+
+    def test_a_private_method_is_matched(self):
+        self.mod.write_text(MOD.replace("import importlib\n", "import importlib\nimport plugins\n"))
+        self.game('1', {})
+        self.accept()
+        self.game('2', self.replaced('plugins.py', 'return 1', 'return 2'))
+        self.assertIn('changed: plugins: Marker.__stick', self.check()[1])
+
+    def test_a_mod_that_stopped_using_a_removed_module_is_not_broken(self):
+        self.mod.write_text(MOD.replace('from Events import g_events\n', ''))
+        self.game('2', {}, gone=['Events.py'])
+        self.assertEqual(self.check(), ('CHANGED', ['no longer reached: Events']))
+        self.accept()
+        self.assertEqual(self.check()[0], 'SAME')
+
+    def test_without_a_baseline_nothing_is_proven(self):
+        wot.BASELINE.unlink()
+        self.assertEqual(self.check(), ('UNKNOWN', []))
+
+    def test_diff_shows_the_change(self):
+        self.game('2', self.replaced('gui/panel.py', 'return x', 'return -x'))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            wot.cmd_diff(mock.Mock(module='gui.panel', context=3))
+        self.assertIn('+  UNARY_NEGATIVE', out.getvalue())
+        with self.assertRaisesRegex(SystemExit, 'nowhere is not in'):
+            wot.cmd_diff(mock.Mock(module='nowhere', context=3))
+
+    def test_stage_carries_on_past_a_mod_without_a_page(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            wot.cmd_stage(mock.Mock(mods=[], notes=None))
+        self.assertIn('mine NOT IN mods.json', out.getvalue())
+        self.assertEqual(json.loads((wot.STAGE / 'plan.json').read_text()), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

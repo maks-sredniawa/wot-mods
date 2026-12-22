@@ -111,17 +111,23 @@ def compare(old, new):
     lines = ['missing from the game: ' + name for name in new['missing']]
     if old is None:
         return 'BROKEN' if lines else 'UNKNOWN', lines
+    lines += ['missing from the game: ' + module for module in sorted(old['modules'])
+              if module not in new['modules'] and module in new['wanted']]
     changed, nearby = [], []
     for module, now in sorted(new['modules'].items()):
         before = old['modules'].get(module)
         if before is None:
             changed.append('not in the baseline: ' + module)
             continue
+        gone = sorted((set(before['names']) - set(now['names'])) & set(new['words']))
         names = sorted(name for name in set(before['used']) | set(now['used'])
                        if before['used'].get(name) != now['used'].get(name))
+        changed += ['no longer mentioned: %s: %s' % (module, name) for name in gone]
         changed += ['changed: %s: %s' % (module, name) for name in names]
-        if not names and before['all'] != now['all']:
+        if not names and not gone and before['all'] != now['all']:
             nearby.append('changed elsewhere in the file: ' + module)
+    changed += ['no longer reached: ' + module for module in sorted(old['modules'])
+                if module not in new['modules'] and module not in new['wanted']]
     verdict = 'BROKEN' if lines else 'CHANGED' if changed else 'NEARBY' if nearby else 'SAME'
     return verdict, lines + changed + nearby
 
@@ -175,9 +181,12 @@ def cmd_check(_args):
 
 def cmd_accept(_args):
     found = fingerprints()
-    broken = [slug for slug, new in found.items() if new['missing']]
+    known = baseline()['mods']
+    broken = [slug for slug, new in found.items() if compare(known.get(slug), new)[0] == 'BROKEN']
     if broken:
         sys.exit('Still missing game code: %s. Fix those mods first.' % ', '.join(broken))
+    for new in found.values():
+        del new['wanted'], new['words']
     used = {module for new in found.values() for module in new['modules']}
     KEPT.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(KEPT / 'scripts.zip', 'w', zipfile.ZIP_DEFLATED) as kept, \
@@ -195,13 +204,12 @@ def module_name(path):
 
 
 def cmd_diff(args):
-    """How one game module changed since the baseline, as readable bytecode."""
     sides = []
     for package in (KEPT / 'scripts.zip', scripts_package()):
         run = subprocess.run([python27(), '-B', str(SKILL / 'fingerprint.py'), str(package), '--listing', args.module],
                              capture_output=True, text=True)
         if run.returncode:
-            sys.exit('%s: %s' % (package, run.stderr.strip().splitlines()[-1]))
+            sys.exit('%s is not in %s' % (args.module, package))
         sides.append(run.stdout.splitlines())
     for line in difflib.unified_diff(*sides, 'baseline', 'installed', lineterm='', n=args.context):
         print(line)
@@ -255,7 +263,6 @@ def cmd_install(args):
 
 
 def cmd_log(_args):
-    """What each mod wrote to game.log since it was last installed, and every error that names it."""
     lines = (GAME / 'game.log').read_text(encoding='utf-8', errors='replace').splitlines()
     for slug in slugs():
         name = '%s_%s.wotmod' % (meta(slug, 'id'), meta(slug, 'version'))
@@ -281,7 +288,7 @@ def cmd_stage(args):
     jobs = []
     for slug in args.mods or slugs():
         if slug not in listed:
-            print('%s is not in mods.json, so it has no WG Mods page to upload to' % slug)
+            print('%s NOT IN mods.json' % slug)
             continue
         version = meta(slug, 'version')
         if (version, game) in wg_versions(listed[slug]['wgmods']):
@@ -292,7 +299,7 @@ def cmd_stage(args):
             made = subprocess.run([str(REPO / 'mods' / slug / 'bundle.sh'), game, str(packed)],
                                   capture_output=True, text=True, check=True).stdout.strip()
             packed = Path(shutil.copy(made, STAGE))
-        jobs.append({'mod': listed[slug]['wgmods'], 'name': meta(slug, 'name'), 'version': version, 'game': game,
+        jobs.append({'mod': listed[slug]['wgmods'], 'id': meta(slug, 'id'), 'name': meta(slug, 'name'), 'version': version, 'game': game,
                      'file': packed.name, 'changelog': notes.get(slug, {}).get(
                          'changelog', '%s for %s\n- Works with %s.\n\n%s для %s\n- Работает с версией %s.' % (
                              (version, game, game) * 2)),
@@ -340,7 +347,7 @@ def main():
     install = command('install', cmd_install, 'put the mods into the game, with the game closed')
     install.add_argument('mods', nargs='*')
     install.add_argument('--built', action='store_true', help='build from the source instead of using the releases')
-    command('log', cmd_log, 'what each mod wrote to game.log since it was installed')
+    command('log', cmd_log, 'what each mod wrote to game.log since it was installed, and every error that names it')
     stage = command('stage', cmd_stage, 'prepare the WG Mods uploads that are still needed')
     stage.add_argument('mods', nargs='*')
     stage.add_argument('--notes', help='JSON file: {mod: {"changelog": ..., "comment": ...}} for mods whose code changed')

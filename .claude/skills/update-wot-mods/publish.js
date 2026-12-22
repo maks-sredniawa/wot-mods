@@ -29,27 +29,34 @@ async () => {
       if (!game) { say('WG Mods does not offer this game version yet'); continue; }
       if (mod.versions.some(one => one.version === job.version && one.game_version.id === game.id)) { say('already there'); continue; }
       if (!EDITABLE.includes(mod.state)) { say(`skipped, mod state ${mod.state}`); continue; }
-      const guides = mod.localizations.filter(one => /mods\/\d+(\.\d+)+/.test(one.installation_guide || ''));
-      if (!SEND) { say(`would upload ${job.file}` + (guides.length ? ' and update the install steps' : '')); continue; }
+      const ownFile = new RegExp(`${job.id.replace(/\./g, '\\.')}_\\d+(\\.\\d+)*\\.wotmod`, 'g');
+      const texts = renew => mod.localizations.map(one => ({
+        lang: one.lang.id, title: one.title, description: one.description,
+        installation_guide: renew(one.installation_guide || ''),
+      }));
+      const before = texts(guide => guide);
+      const after = texts(guide => guide.replace(/mods\/\d+(\.\d+)+/g, `mods/${job.game}`)
+        .replace(ownFile, `${job.id}_${job.version}.wotmod`));
+      const guideChanges = JSON.stringify(before) !== JSON.stringify(after);
+      if (!SEND) { say(`would upload ${job.file}` + (guideChanges ? ' and update the install steps' : '')); continue; }
       const form = new FormData();
       form.append('source', await (await fetch(FILES + job.file)).blob(), job.file);
       const uploaded = [].concat(await call('/api/mods/mod_file_upload', 'POST', form))[0];
-      if (guides.length) {
-        await call(`/api/mods/${job.mod}/`, 'PATCH', {
-          localizations: mod.localizations.map(one => ({
-            lang: one.lang.id, title: one.title, description: one.description,
-            installation_guide: (one.installation_guide || '').replace(/mods\/\d+(\.\d+)+/g, `mods/${job.game}`),
-          })),
+      const page = `/api/mods/${job.mod}/`;
+      if (guideChanges) await call(page, 'PATCH', { localizations: after });
+      try {
+        await call('/api/mods/versions/', 'POST', {
+          mod: job.mod, game_version: game.id, version: job.version, is_visible: true,
+          temporary_version_file: uploaded.id, temporary_version_file_access_token: uploaded.access_token,
+          change_log: job.changelog, comment: job.comment,
         });
+      } catch (error) {
+        if (guideChanges) await call(page, 'PATCH', { localizations: before });
+        throw error;
       }
-      await call('/api/mods/versions/', 'POST', {
-        mod: job.mod, game_version: game.id, version: job.version, is_visible: true,
-        temporary_version_file: uploaded.id, temporary_version_file_access_token: uploaded.access_token,
-        change_log: job.changelog, comment: job.comment,
-      });
-      const after = (await owned()).find(one => one.id === job.mod);
-      const sent = after.versions.find(one => one.version === job.version && one.game_version.id === game.id);
-      say(sent ? `sent, mod state ${after.state}, ${sent.version_file_original_name} ${sent.version_file_size} bytes` : 'NOT FOUND after the upload');
+      const listed = (await owned()).find(one => one.id === job.mod);
+      const sent = listed.versions.find(one => one.version === job.version && one.game_version.id === game.id);
+      say(sent ? `sent, mod state ${listed.state}, ${sent.version_file_original_name} ${sent.version_file_size} bytes` : 'NOT FOUND after the upload');
     } catch (error) { say('FAILED ' + error.message); }
   }
   return report;
