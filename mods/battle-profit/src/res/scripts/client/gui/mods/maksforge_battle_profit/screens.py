@@ -56,12 +56,13 @@ def _hide_game_notice(battle):
 
     def received(notifier, message):
         try:
-            replaced = battle.is_open()
+            arena_id = message.data.get('arenaUniqueID')
+            if arena_id and battle.is_open():
+                battle.hold_notice(arena_id, lambda: original(notifier, message))
+                return
         except Exception:
             LOG_CURRENT_EXCEPTION()
-            replaced = False
-        if not replaced:
-            return original(notifier, message)
+        original(notifier, message)
 
     BattleNotifier.resultsNotificationReceived = received
 

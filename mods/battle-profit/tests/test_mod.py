@@ -481,23 +481,6 @@ class DuringTheNextBattleTest(ModTest):
         self.assertIsNone(screen.popup)
         self.assertEqual(self.game.log.exceptions, 0)
 
-    def test_the_games_own_notice_shows_only_where_the_pop_up_cannot(self):
-        self.start()
-        self.game.notifier.resultsNotificationReceived('no pop-up here')
-        screen = self.load_battle()
-        self.game.notifier.resultsNotificationReceived('hidden')
-        screen.close()
-        self.game.notifier.resultsNotificationReceived('no pop-up again')
-        self.assertEqual(self.game.notices, ['no pop-up here', 'no pop-up again'])
-
-    def test_the_games_own_notice_can_stay(self):
-        for config in ({'hide_game_notice': False}, {'battle_popup': False}):
-            shutil.rmtree('mods', ignore_errors=True)
-            self.start(config)
-            self.load_battle()
-            self.game.notifier.resultsNotificationReceived('kept')
-            self.assertEqual(self.game.notices, ['kept'])
-
     def test_an_unreadable_history_is_ignored(self):
         self.start()
         self.mod.fini()
@@ -508,6 +491,119 @@ class DuringTheNextBattleTest(ModTest):
         self.receive(message_data())
         self.game.engine.advance(3)
         self.assertIsNone(self.content(popup)['profit'])
+
+
+class GameNoticeTest(ModTest):
+
+    def start(self, *args):
+        super(GameNoticeTest, self).start(*args)
+        importlib.import_module('gui.mods.maksforge_battle_profit.popups').time = type(
+            'Clock', (), {'time': lambda _: self.game.engine.now})()
+
+    def load_battle(self):
+        screen = self.game.enter_battle()
+        self.game.battle_loaded()
+        return screen
+
+    def leave(self, screen):
+        screen.close()
+        self.game.battle_left()
+        self.game.engine.current = None
+
+    def notice(self, arena_id=1):
+        message = game_stubs.Message(message_data(arena_id))
+        self.game.messages(7, message)
+        self.game.notifier.resultsNotificationReceived(message)
+        return message
+
+    def shown_in(self, popup):
+        popup.viewModel.onShown({'id': self.content(popup)['id']})
+
+    def test_the_games_own_notice_shows_at_once_where_there_is_no_pop_up(self):
+        self.start()
+        first = self.notice(1)
+        self.assertEqual(self.game.notices, [first])
+        self.load_battle().close()
+        second = self.notice(2)
+        self.assertEqual(self.game.notices, [first, second])
+
+    def test_the_pop_up_on_screen_replaces_the_games_own_notice(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.notice()
+        self.game.engine.advance(3)
+        self.shown_in(popup)
+        self.finish(popup)
+        self.game.engine.advance(200)
+        self.assertEqual((self.game.notices, self.game.log.exceptions), ([], 0))
+
+    def test_the_games_own_notice_shows_when_the_pop_up_never_appears(self):
+        self.start()
+        self.load_battle()
+        message = self.notice()
+        self.game.engine.advance(4)
+        self.assertEqual(self.game.notices, [])
+        self.game.engine.advance(3)
+        self.assertEqual(self.game.notices, [message])
+        self.game.engine.advance(200)
+        self.assertEqual(self.game.notices, [message])
+
+    def test_one_battle_on_screen_does_not_hide_the_notice_of_another(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.notice(1)
+        second = self.notice(2)
+        self.game.engine.advance(3)
+        self.shown_in(popup)
+        self.game.engine.advance(5)
+        self.assertEqual(self.game.notices, [])
+        self.finish(popup)
+        self.game.engine.advance(5)
+        self.assertEqual(self.game.notices, [second])
+
+    def test_the_games_own_notice_shows_when_the_pop_up_closes_first(self):
+        self.start()
+        screen = self.load_battle()
+        message = self.notice()
+        screen.close()
+        self.game.engine.advance(6)
+        self.assertEqual(self.game.notices, [message])
+
+    def test_the_games_own_notice_waits_for_the_loading_screen_with_the_pop_up(self):
+        self.start()
+        popup = self.game.enter_battle().popup
+        self.notice()
+        self.game.engine.advance(30)
+        self.game.battle_loaded()
+        self.game.engine.advance(1)
+        self.assertEqual(self.game.notices, [])
+        self.shown_in(popup)
+        self.game.engine.advance(200)
+        self.assertEqual(self.game.notices, [])
+
+    def test_the_games_own_notice_is_never_held_for_good(self):
+        self.start()
+        self.game.enter_battle()
+        message = self.notice()
+        self.game.engine.advance(130)
+        self.assertEqual(self.game.notices, [message])
+
+    def test_a_held_notice_does_not_come_up_in_a_later_battle(self):
+        self.start()
+        screen = self.load_battle()
+        self.notice()
+        self.leave(screen)
+        self.load_battle()
+        self.game.engine.advance(200)
+        self.assertEqual((self.game.notices, self.game.log.exceptions), ([], 0))
+
+    def test_the_games_own_notice_can_stay(self):
+        for config in ({'hide_game_notice': False}, {'battle_popup': False}):
+            shutil.rmtree('mods', ignore_errors=True)
+            self.start(config)
+            self.load_battle()
+            message = self.notice()
+            self.assertEqual(self.game.notices, [message])
 
 
 class ResultsScreenTest(ModTest):
@@ -604,8 +700,9 @@ class FailingInsideTheGameTest(ModTest):
     def test_the_games_own_notice_still_shows(self):
         self.start()
         self.battle_popups().is_open = self.break_down
-        self.game.notifier.resultsNotificationReceived('kept')
-        self.assertEqual((self.game.notices, self.game.log.exceptions), (['kept'], 1))
+        message = game_stubs.Message(message_data())
+        self.game.notifier.resultsNotificationReceived(message)
+        self.assertEqual((self.game.notices, self.game.log.exceptions), ([message], 1))
 
     def test_moving_between_the_garage_and_a_battle_goes_on(self):
         self.start()

@@ -33,7 +33,7 @@ The mod writes `mods/configs/maksforge.battle_profit/config.json` the first time
 | `seconds` | `6` | How long the pop-up stays in the garage, from 1 to 60 |
 | `battle_popup` | `true` | The pop-up during the next battle |
 | `battle_seconds` | `5` | How long it stays there, from 1 to 60 |
-| `hide_game_notice` | `true` | Hides the game's own notice about the previous battle wherever the mod's pop-up shows instead |
+| `hide_game_notice` | `true` | Hides the game's own notice about the previous battle once the mod's pop-up for that battle is on screen. If the pop-up does not appear, the game's notice shows a few seconds later |
 | `results_screen` | `true` | The profit on the results screen |
 
 ## Build

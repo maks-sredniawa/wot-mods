@@ -2,12 +2,18 @@ import json
 import time
 import weakref
 
+import BigWorld
 from debug_utils import LOG_CURRENT_EXCEPTION
 
 from gui.mods.maksforge_battle_profit.config import MAX_AGE_SECONDS
 
 # A pop-up cut short by leaving the garage comes back, unless it was up long enough to read.
 READ_SECONDS = 3.0
+# The first check comes after the wait for the messages about what was paid (results.PAID_MESSAGES_SECONDS).
+NOTICE_CHECK_SECONDS = 5.0
+NOTICE_RECHECK_SECONDS = 1.0
+PAGE_ANSWER_SECONDS = 2.0
+MAX_NOTICE_HOLD_SECONDS = 120.0
 
 
 class Popups(object):
@@ -106,6 +112,8 @@ class BattlePopups(Popups):
         super(BattlePopups, self).__init__('battle', seconds)
         self.visit = 0
         self._loaded = False
+        self._rendered_at = None
+        self._held = {}
 
     def start(self):
         self._loaded = True
@@ -115,6 +123,41 @@ class BattlePopups(Popups):
         self.visit += 1
         self._loaded = False
         del self._queue[:]
+        self._held.clear()
+
+    def hold_notice(self, battle_id, release):
+        """Keeps the game's own notice back; it comes after all when the pop-up of that battle does not appear."""
+        held = (release, time.time())
+        self._held[str(battle_id)] = held
+        BigWorld.callback(NOTICE_CHECK_SECONDS, lambda: self._check_notice(str(battle_id), held))
+
+    def on_shown(self, battle_id):
+        super(BattlePopups, self).on_shown(battle_id)
+        self._held.pop(battle_id, None)
+
+    def _check_notice(self, battle_id, held):
+        try:
+            if self._held.get(battle_id) is not held:
+                return
+            release, since = held
+            if time.time() - since < MAX_NOTICE_HOLD_SECONDS and self._may_still_appear(battle_id):
+                BigWorld.callback(NOTICE_RECHECK_SECONDS, lambda: self._check_notice(battle_id, held))
+                return
+            del self._held[battle_id]
+            release()
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
+
+    def _may_still_appear(self, battle_id):
+        if not self._loaded:
+            return True
+        if not self._views or battle_id not in [str(entry[0]) for entry in self._queue]:
+            return False
+        return self._shown_at is not None or time.time() - self._rendered_at < PAGE_ANSWER_SECONDS
+
+    def _render(self):
+        self._rendered_at = time.time()
+        super(BattlePopups, self)._render()
 
     def _content(self):
         return super(BattlePopups, self)._content() if self._loaded else ''
