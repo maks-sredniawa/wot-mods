@@ -332,23 +332,30 @@ class DuringTheNextBattleTest(ModTest):
             'earned': 205744, 'costs': 46930, 'profit': 158814, 'about': False})
         self.assertEqual(self.game.log.exceptions, 0)
 
-    def earned_in_battle(self, credits, rewards):
+    def earned_in_battle(self, credits, rewards, formatter=game_stubs.HolidayOpsFormatter()):
         self.start()
+        self.game.formatters[game_stubs.BATTLE_RESULTS_TYPE] = formatter
         popup = self.load_battle().popup
         self.receive(dict(message_data(credits=credits), detailedRewards=rewards))
         self.game.engine.advance(3)
-        self.assertEqual(self.game.log.exceptions, 0)
         return self.content(popup)['earned']
 
-    def test_event_bonuses_listed_apart_are_earned_too(self):
+    def test_an_event_bonus_is_earned_too(self):
         self.assertEqual(self.earned_in_battle(42776, {'ho_battle': {'credits': 14751, 'xp': 505}}), 57527)
+        self.assertEqual(self.game.log.exceptions, 0)
 
-    def test_so_are_mission_rewards(self):
-        rewards = {'ho_battle': {'credits': 11875}, 'daily mission': {'credits': 40000}, 'no credits': {'tokens': {}}}
-        self.assertEqual(self.earned_in_battle(34438, rewards), 86313)
+    def test_a_mission_reward_already_in_the_message_is_not_added_twice(self):
+        rewards = {'ho_battle': {'credits': 11875}, 'daily mission': {'credits': 40000}}
+        self.assertEqual(self.earned_in_battle(74438, rewards), 86313)
 
-    def test_a_message_without_rewards_counts_as_it_is(self):
-        self.assertEqual(self.earned_in_battle(1000, None), 1000)
+    def test_outside_events_the_message_counts_as_it_is(self):
+        for rewards in ({'daily mission': {'credits': 40000}}, None):
+            self.assertEqual(self.earned_in_battle(74438, rewards, game_stubs.BattleResultsFormatter()), 74438)
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_a_game_without_that_formatter_still_gets_the_pop_up(self):
+        self.assertEqual(self.earned_in_battle(1000, {}, None), 1000)
+        self.assertEqual(self.game.log.exceptions, 1)
 
     def test_payments_that_failed_do_not_count(self):
         self.start()

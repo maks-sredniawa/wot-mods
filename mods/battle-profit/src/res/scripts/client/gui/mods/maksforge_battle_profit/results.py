@@ -126,7 +126,7 @@ def _show_in_battle(arena_id, data):
         tank = profit.only_tank(data.get('playerVehicles') or {})
         paid = costs.take_paid(tank)
         cost = costs.usual(tank) if paid is None else paid
-        summary = dict(profit.from_message(data, tank_name, cost), about=paid is None and cost is not None)
+        summary = dict(profit.from_message(data, tank_name, _event_credits(data), cost), about=paid is None and cost is not None)
         LOG_NOTE(LOG_PREFIX, 'during the next battle: earned %s, costs %s (%s)' % (
             summary['earned'], cost, 'reported' if paid is not None else 'usual'))
         _popups['battle'].show(arena_id, summary)
@@ -190,9 +190,21 @@ def _show_without_costs(arena_id):
         if battle is None or battle['shown'] or _cache() is None:
             return
         battle['shown'] = True
-        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name))
+        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name, _event_credits(battle['data'])))
     except Exception:
         LOG_CURRENT_EXCEPTION()
+
+
+def _event_credits(data):
+    """An event's bonus (such as Holiday Ops') is not in the message's credits; the game's own formatter adds it."""
+    try:
+        from chat_shared import SYS_MESSAGE_TYPE
+        from gui.shared.system_factory import collectMessengerServerFormatter
+        formatter = collectMessengerServerFormatter(SYS_MESSAGE_TYPE.battleResults.index())
+        return formatter._getAdditionalBonusValue(data.get('detailedRewards') or {}, 'credits')
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+        return 0
 
 
 def tank_name(intCD):

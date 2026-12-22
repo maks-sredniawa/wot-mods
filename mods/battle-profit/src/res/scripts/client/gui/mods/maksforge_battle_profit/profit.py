@@ -31,12 +31,10 @@ def only_tank(vehicles):
     return tanks[0] if len(tanks) == 1 else None
 
 
-def from_message(message_data, tank_name, costs=None):
+def from_message(message_data, tank_name, event_credits, costs=None):
     """What the battle message tells. It has no costs, so without them there is no profit either."""
     is_winner = message_data.get('isWinner', 0)
-    # The message's credits leave out what events (such as Holiday Ops' bonus) and missions add; those come listed apart.
-    extra = sum(rewards.get('credits') or 0 for rewards in (message_data.get('detailedRewards') or {}).values())
-    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0) + extra
+    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0) + event_credits
     return {
         'tank': _tanks(message_data.get('playerVehicles') or {}, tank_name),
         'outcome': WIN if is_winner > 0 else DEFEAT if is_winner < 0 else DRAW,

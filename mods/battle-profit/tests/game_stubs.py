@@ -231,6 +231,18 @@ class ResNode(object):
         return self.ids.get(self.path, -1)
 
 
+class BattleResultsFormatter(object):
+
+    def _getAdditionalBonusValue(self, detailedRewards, bonusName):
+        return 0
+
+
+class HolidayOpsFormatter(BattleResultsFormatter):
+
+    def _getAdditionalBonusValue(self, detailedRewards, bonusName):
+        return detailedRewards.get('ho_battle', {}).get(bonusName, 0)
+
+
 class SysMessageType(object):
 
     def __init__(self, index):
@@ -314,7 +326,9 @@ class Game(object):
             'getResults': lambda _: type('BattleResults', (), {'results': self.shown_results[arena_id]})})()})()
         module('helpers', dependency=type('dependency', (), {'instance': staticmethod(lambda _: service)}))
         module('skeletons.gui.battle_results', IBattleResultsService=object)
-        module('gui.shared.system_factory', registerDynamicRandomHangarPresenters=self.presenters.__setitem__)
+        self.formatters = {BATTLE_RESULTS_TYPE: HolidayOpsFormatter()}
+        module('gui.shared.system_factory', registerDynamicRandomHangarPresenters=self.presenters.__setitem__,
+               collectMessengerServerFormatter=self.formatters.get)
         if gameface:
             module('openwg_gameface', gf_mod_inject=gf_mod_inject)
 
