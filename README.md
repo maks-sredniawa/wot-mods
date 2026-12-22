@@ -23,6 +23,7 @@ python3 new-mod.py --slug <slug> --name "<Name>" --description "<One sentence.>"
 
 - **One folder per mod** in `mods/`, with its own `README.md`, `src/` and `tests/`. Its version is in `src/meta.xml`.
 - **Release:** bump that version, merge, then push the tag `<mod>-v<version>`, for example `ping-distance-v0.1.0`. Only that mod is released.
+- **A new game version:** run the Claude Code skill `/update-wot-mods`. It checks the game code the mods use, installs them and uploads them to WG Mods.
 - **A new mod** starts from `template/`, which writes one line to `game.log` and has a config file and tests. Then write the mod, add the game modules it imports to `tests/game_stubs.py`, fill in its README and add it to the table above.
 - **Names:** files, package and log prefix carry `maksforge_<slug>` or `maksforge.<slug>`, because every installed mod shares the `gui.mods` package.
 - **Python 2.7:** the code must compile there; the tests also run on Python 3.
