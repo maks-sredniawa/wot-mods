@@ -46,6 +46,8 @@ mods/battle-profit/bundle.sh 2.4.2.2         # the same with OpenWG Gameface, as
 ./test.sh battle-profit
 ```
 
+To bundle an already released file instead of a fresh build, pass its path as the second argument of `bundle.sh`.
+
 ## Release
 
 Bump `<version>` in `src/meta.xml`, merge, then push a tag `battle-profit-v<version>`. CI builds the `.wotmod` and attaches it to a GitHub release.
