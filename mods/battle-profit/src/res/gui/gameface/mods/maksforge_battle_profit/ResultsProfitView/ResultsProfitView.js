@@ -31,12 +31,16 @@ function build(battle, gameNumber) {
     const result = el("mfbp-result");
     result.appendChild(el(gameNumber.className + " mfbp-result-number", (loss ? "\u2212" : "+") + digits(battle.profit)));
     result.appendChild(el("mfbp-result-text mfbp-result-word", loss ? "Loss" : "Profit"));
-    const line = el("mfbp-result-text mfbp-result-line");
-    [["Earned", battle.earned], ["\u00a0\u00a0\u00b7\u00a0\u00a0costs", battle.costs]].forEach(function (part) {
-        line.appendChild(el("mfbp-result-label", part[0] + "\u00a0"));
-        line.appendChild(el("mfbp-result-value", digits(part[1])));
-    });
-    result.appendChild(line);
+    const sum = el("mfbp-result-text mfbp-result-sum");
+    const figures = el("mfbp-result-figures");
+    figures.appendChild(el("mfbp-result-figure", digits(battle.earned)));
+    figures.appendChild(el("mfbp-result-figure", (battle.costs ? "\u2212" : "") + digits(battle.costs)));
+    const names = el("mfbp-result-names");
+    names.appendChild(el("mfbp-result-name", "earned"));
+    names.appendChild(el("mfbp-result-name", "costs"));
+    sum.appendChild(figures);
+    sum.appendChild(names);
+    result.appendChild(sum);
     return result;
 }
 

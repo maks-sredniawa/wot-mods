@@ -2,9 +2,9 @@
 
 A World of Tanks mod that shows the real credit profit of each battle, after repairs, ammunition and consumables: in the garage, during the next battle and on the results screen.
 
-- **In the garage**, a small see-through pop-up slides in beside the game's own notifications with the profit or loss, the tank, the outcome, what you earned and what it cost. A battle whose profit you have already seen on the results screen doesn't pop up again.
+- **In the garage**, a small pop-up slides in beside the game's own notifications and adds the battle up like the game's financial report: what you earned, then repair, ammunition and consumables, then the profit or loss. A battle whose profit you have already seen on the results screen doesn't pop up again.
 - **During the next battle**, when the one you left early ends, a smaller one fades in under your team list for a few seconds. It replaces the game's own notice, which shows only the credits earned.
-- **On the results screen**, the big credits number is the profit (or the loss, and says which), with what you earned and what it cost in a line below it.
+- **On the results screen**, the big credits number is the profit (or the loss, and says which), with what you earned and what it cost below it.
 
 How it counts:
 

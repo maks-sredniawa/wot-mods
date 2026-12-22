@@ -8,13 +8,19 @@ def from_results(results, tank_name):
     if not vehicles:
         return None
     earned = sum(personal['credits'] - personal['creditsToDraw'] for personal in vehicles.values())
-    costs = sum(_costs(personal) for personal in vehicles.values())
+    split = {
+        'repair': sum(personal['autoRepairCost'] for personal in vehicles.values()),
+        'ammunition': sum(_credits(personal['autoLoadCost']) for personal in vehicles.values()),
+        'consumables': sum(_credits(personal['autoEquipCost']) for personal in vehicles.values()),
+    }
+    costs = sum(split.values())
     team = next(iter(vehicles.values()))['team']
     return {
         'tank': _tanks(vehicles, tank_name),
         'outcome': _outcome(results['common']['winnerTeam'], team),
         'earned': earned,
         'costs': costs,
+        'split': split,
         'profit': earned - costs,
     }
 
@@ -36,10 +42,6 @@ def from_message(message_data, tank_name, costs=None):
         'costs': costs,
         'profit': None if costs is None else earned - costs,
     }
-
-
-def _costs(personal):
-    return personal['autoRepairCost'] + _credits(personal['autoLoadCost']) + _credits(personal['autoEquipCost'])
 
 
 def _credits(price):

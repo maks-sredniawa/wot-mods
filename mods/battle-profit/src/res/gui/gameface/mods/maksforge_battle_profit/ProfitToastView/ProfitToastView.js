@@ -10,6 +10,7 @@ const EXIT_MS = 400;
 
 const model = ModelObserver(MODEL_NAME);
 
+let region = null;
 let box = null;
 let shownId = null;
 let timers = [];
@@ -34,56 +35,61 @@ function digits(value) {
     return String(Math.abs(value)).replace(/\B(?=(\d{3})+$)/g, ",");
 }
 
-function accent(about) {
-    const line = el("mfbp-accent");
-    if (!about) line.appendChild(el("mfbp-dash mfbp-dash--whole"));
-    else for (let i = 0; i < 4; i++) line.appendChild(el("mfbp-dash"));
-    return line;
+function minus(value) {
+    return (value ? "\u2212" : "") + digits(value);
 }
 
-function cost(label, value) {
-    const pair = el("mfbp-cost");
-    pair.appendChild(el("mfbp-label", label));
-    pair.appendChild(el("mfbp-value", digits(value)));
-    return pair;
+function line(label, value, kind) {
+    const row = el("mfbp-line" + (kind ? " mfbp-line--" + kind : ""));
+    row.appendChild(el("mfbp-label", label));
+    row.appendChild(el("mfbp-value", value));
+    return row;
 }
 
-function amount(content) {
-    const main = el("mfbp-main");
+function rows(content) {
+    const list = el("mfbp-rows");
+    list.appendChild(line("Earned", digits(content.earned)));
     if (content.profit === null) {
-        main.appendChild(el("mfbp-counting", "Counting costs"));
-        return main;
+        list.appendChild(line("Costs", "counting", "pending"));
+        return list;
     }
+    const split = content.split || {};
+    const parts = [["Repair", split.repair], ["Ammunition", split.ammunition], ["Consumables", split.consumables]]
+        .filter(function (part) { return part[1]; });
+    if (!parts.length) list.appendChild(line("Costs", minus(content.costs)));
+    parts.forEach(function (part) { list.appendChild(line(part[0], minus(part[1]), "part")); });
+    return list;
+}
+
+function total(content) {
+    const row = el("mfbp-total");
+    if (content.profit === null) {
+        const inBattle = content.place === "battle";
+        if (!inBattle) row.appendChild(el("mfbp-word", "PROFIT"));
+        row.appendChild(el("mfbp-counting", "Counting costs"));
+        if (inBattle) row.appendChild(line("Earned", digits(content.earned), "beside"));
+        return row;
+    }
+    row.appendChild(el("mfbp-word", content.profit < 0 ? "LOSS" : "PROFIT"));
+    const sum = el("mfbp-sum");
     const value = content.about ? Math.round(content.profit / 1000) * 1000 : content.profit;
-    if (content.about) main.appendChild(el("mfbp-about", "about"));
-    main.appendChild(el("mfbp-amount", (value < 0 ? "\u2212" : value ? "+" : "") + digits(value)));
-    return main;
+    if (content.about) sum.appendChild(el("mfbp-about", "about"));
+    sum.appendChild(el("mfbp-amount", value > 0 ? "+" + digits(value) : minus(value)));
+    sum.appendChild(el("mfbp-coin"));
+    row.appendChild(sum);
+    return row;
 }
 
 function build(content) {
-    const known = content.profit !== null;
-    const loss = known && content.profit < 0;
-    const inBattle = content.place === "battle";
-    const toast = el("mfbp-toast mfbp-toast--" + content.place + " mfbp-toast--" + (known ? (loss ? "loss" : "profit") : "unknown"));
+    const outcome = content.profit === null ? "unknown" : content.profit < 0 ? "loss" : "profit";
+    const toast = el("mfbp-toast mfbp-toast--" + content.place + " mfbp-toast--" + outcome);
     toast.style.fontSize = 10 * scale() + "rem";
-    toast.appendChild(accent(content.about));
-
-    const body = el("mfbp-body");
-    const head = el("mfbp-row");
-    head.appendChild(el("mfbp-word", loss ? "LOSS" : "PROFIT"));
-    const title = el("mfbp-title");
-    if (content.tank) title.appendChild(el("mfbp-tank", content.tank));
-    title.appendChild(el("mfbp-outcome", (content.tank ? "\u00a0\u00b7 " : "") + content.outcome));
-    head.appendChild(title);
-    body.appendChild(head);
-    body.appendChild(amount(content));
-    if (!inBattle || !known) {
-        const costs = el("mfbp-costs");
-        costs.appendChild(cost("Earned", content.earned));
-        if (known) costs.appendChild(cost("Costs", content.costs));
-        body.appendChild(costs);
-    }
-    toast.appendChild(body);
+    const head = el("mfbp-head");
+    head.appendChild(el("mfbp-tank", content.tank));
+    head.appendChild(el("mfbp-outcome", content.outcome));
+    toast.appendChild(head);
+    if (content.place === "garage") toast.appendChild(rows(content));
+    toast.appendChild(total(content));
     return toast;
 }
 
@@ -120,7 +126,7 @@ function show(content) {
     shownId = content.id;
     box = build(content);
     if (content.place === "garage") placeInGarage(box);
-    document.body.appendChild(box);
+    region.appendChild(box);
     if (sameBattle) {
         box.classList.add("mfbp-toast--in");
     } else {
@@ -132,6 +138,14 @@ function show(content) {
         clear();
         send("onDone", { id: content.id });
     });
+}
+
+function announcer() {
+    const region = document.createElement("div");
+    region.setAttribute("role", "status");
+    region.setAttribute("aria-live", "polite");
+    document.body.appendChild(region);
+    return region;
 }
 
 let shownContent = "";
@@ -151,6 +165,7 @@ function safeRender() {
 engine.whenReady.then(function () {
     if (window.__mfbpProfitToast) return;
     window.__mfbpProfitToast = true;
+    region = announcer();
     model.onUpdate(safeRender);
     model.subscribe();
     safeRender();

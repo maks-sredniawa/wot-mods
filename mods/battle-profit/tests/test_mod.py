@@ -84,7 +84,8 @@ class ProfitTest(ModTest):
         self.receive(message_data())
         self.assertEqual(self.content(view), {
             'id': '1', 'place': 'garage', 'seconds': 6, 'tank': 'Kolczatka', 'outcome': 'Victory',
-            'earned': 205744, 'costs': 46930, 'profit': 158814})
+            'earned': 205744, 'costs': 46930, 'profit': 158814,
+            'split': {'repair': 16300, 'ammunition': 10630, 'consumables': 20000}})
         self.assertEqual(self.game.log.exceptions, 0)
 
     def test_costs_above_the_income_are_a_loss(self):
@@ -132,6 +133,7 @@ class ProfitTest(ModTest):
         self.answer(1, battle(vehicles={67601: personal(1000, 100, (0, 0), (0, 0, 0)), 55185: personal(500, 50, (0, 0), (0, 0, 0))}))
         self.receive(message_data())
         self.assertEqual((self.content(view)['tank'], self.content(view)['profit']), ('2 tanks', 1350))
+        self.assertEqual(self.content(view)['split'], {'repair': 150, 'ammunition': 0, 'consumables': 0})
 
 
 class WaitingForCostsTest(ModTest):

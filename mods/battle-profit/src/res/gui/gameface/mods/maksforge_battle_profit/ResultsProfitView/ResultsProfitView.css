@@ -3,11 +3,15 @@
 }
 
 .mfbp-result-room {
-  margin-bottom: 26rem !important;
+  margin-bottom: 50rem !important;
 }
 
 .mediaLarge .mfbp-result-room {
-  margin-bottom: 20rem !important;
+  margin-bottom: 48rem !important;
+}
+
+.mediaExtraLarge .mfbp-result-room {
+  margin-bottom: 52rem !important;
 }
 
 .mfbp-result-number {
@@ -45,7 +49,7 @@
   font-size: 22rem;
 }
 
-.mfbp-result-line {
+.mfbp-result-sum {
   display: flex;
   top: 100%;
   margin-top: -0.3em;
@@ -58,6 +62,15 @@
   font-weight: 600;
 }
 
-.mfbp-result-value {
+.mfbp-result-figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-right: 0.4em;
   color: rgb(237, 231, 218);
+}
+
+.mfbp-result-names {
+  display: flex;
+  flex-direction: column;
 }
