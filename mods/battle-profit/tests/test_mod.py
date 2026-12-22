@@ -329,43 +329,26 @@ class DuringTheNextBattleTest(ModTest):
         self.game.engine.advance(3)
         self.assertEqual(self.content(popup), {
             'id': '1', 'place': 'battle', 'seconds': 4, 'tank': 'Kolczatka', 'outcome': 'Victory',
-            'earned': 205744, 'costs': 46930, 'profit': 158814, 'about': True})
+            'earned': 205744, 'costs': 46930, 'profit': 158814, 'about': False})
         self.assertEqual(self.game.log.exceptions, 0)
 
-    def end_during_the_next_battle(self, arena_id, reported, earned):
-        screen = self.load_battle()
-        self.pay(55185, 1, 43950)
-        self.answer(arena_id, battle(vehicles={55185: personal(earned, 43950, (0, 0), (0, 0, 0))}))
-        self.receive(message_data(arena_id, credits=reported))
+    def earned_in_battle(self, credits, rewards):
+        self.start()
+        popup = self.load_battle().popup
+        self.receive(dict(message_data(credits=credits), detailedRewards=rewards))
         self.game.engine.advance(3)
-        content = self.content(screen.popup)
-        screen.close()
-        self.game.battle_left()
-        self.game.open_garage().destroy()
-        self.game.engine.advance(20)
-        return content
-
-    def test_the_bonus_missing_from_the_message_is_learned_from_the_last_battle(self):
-        self.start()
-        self.end_during_the_next_battle(1, 10192, 13707)
-        content = self.end_during_the_next_battle(2, 34725, 46699)
-        self.assertLess(abs(content['earned'] - 46699), 5)
-        self.assertGreater(content['profit'], 0)
-        self.assertTrue(content['about'])
         self.assertEqual(self.game.log.exceptions, 0)
+        return self.content(popup)['earned']
 
-    def test_without_a_missing_bonus_the_profit_is_exact(self):
-        self.start()
-        self.end_during_the_next_battle(1, 50000, 50000)
-        content = self.end_during_the_next_battle(2, 60000, 60000)
-        self.assertEqual((content['profit'], content['about']), (16050, False))
+    def test_event_bonuses_listed_apart_are_earned_too(self):
+        self.assertEqual(self.earned_in_battle(42776, {'ho_battle': {'credits': 14751, 'xp': 505}}), 57527)
 
-    def test_the_bonus_outlives_a_restart(self):
-        self.start()
-        self.end_during_the_next_battle(1, 10000, 15000)
-        self.mod.fini()
-        self.start()
-        self.assertEqual(self.end_during_the_next_battle(2, 20000, 30000)['earned'], 30000)
+    def test_so_are_mission_rewards(self):
+        rewards = {'ho_battle': {'credits': 11875}, 'daily mission': {'credits': 40000}, 'no credits': {'tokens': {}}}
+        self.assertEqual(self.earned_in_battle(34438, rewards), 86313)
+
+    def test_a_message_without_rewards_counts_as_it_is(self):
+        self.assertEqual(self.earned_in_battle(1000, None), 1000)
 
     def test_payments_that_failed_do_not_count(self):
         self.start()
