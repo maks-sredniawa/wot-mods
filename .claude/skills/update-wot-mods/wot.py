@@ -280,6 +280,9 @@ def cmd_stage(args):
     notes = json.loads(Path(args.notes).read_text(encoding='utf-8')) if args.notes else {}
     jobs = []
     for slug in args.mods or slugs():
+        if slug not in listed:
+            print('%s is not in mods.json, so it has no WG Mods page to upload to' % slug)
+            continue
         version = meta(slug, 'version')
         if (version, game) in wg_versions(listed[slug]['wgmods']):
             print('%s %s is already listed for %s' % (slug, version, game))
