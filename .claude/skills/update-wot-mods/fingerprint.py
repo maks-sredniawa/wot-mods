@@ -177,8 +177,8 @@ class Reader(object):
         code = self._game.code(module)
         parts = dict(definitions(code))
         used = dict((name, digest(flat(part))) for name, part in parts.items() if name.split('.')[-1] in self._words)
-        plain_values = [name for _, name in self.taken[module]
-                        if name and name in code.co_names and name not in parts and name not in imports(code)[0]]
+        values = set(code.co_names[arg] for name, arg in operations(code) if name == 'STORE_NAME')
+        plain_values = (values - set(parts) - set(imports(code)[0])) & self._words
         if plain_values:
             used['<module level>'] = digest(repr((code.co_code, code.co_names,
                                                   [repr(const) for const in code.co_consts

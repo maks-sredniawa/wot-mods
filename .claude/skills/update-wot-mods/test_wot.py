@@ -130,6 +130,14 @@ class CheckTest(unittest.TestCase):
         self.game('2', self.replaced('gui/panel.py', 'LIMIT = 5', 'LIMIT = 6'))
         self.assertEqual(self.check(), ('CHANGED', ['changed: gui.panel: <module level>']))
 
+    def test_a_new_value_of_a_constant_read_through_its_module_is_a_change(self):
+        self.mod.write_text(MOD.replace('from gui.panel import LIMIT, Panel', 'from gui import panel')
+                            .replace('Panel()', 'panel.Panel(panel.LIMIT)').replace('Panel.draw', 'panel.Panel.draw'))
+        self.game('1', {})
+        self.accept()
+        self.game('2', self.replaced('gui/panel.py', 'LIMIT = 5', 'LIMIT = 6'))
+        self.assertEqual(self.check(), ('CHANGED', ['changed: gui.panel: <module level>']))
+
     def test_a_change_behind_a_re_export_is_seen(self):
         self.game('2', self.replaced('frameworks/model.py', 'def fill(self)', 'def fill(self, now)'))
         self.assertIn('changed: frameworks.model: Model.fill', self.check()[1])
