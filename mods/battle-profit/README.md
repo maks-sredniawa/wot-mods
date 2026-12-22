@@ -18,6 +18,8 @@ The mod reads only your own battle results. The game's own notifications in the 
 
 ## Install
 
+From [WG Mods](https://wgmods.net/), the download is a zip that includes OpenWG Gameface: extract it into your `World_of_Tanks` folder. From a GitHub release:
+
 1. Install [OpenWG Gameface](https://gitlab.com/openwg/wot.gameface), which draws the pop-up. Most modpacks include it.
 2. Copy `maksforge.battle_profit_<version>.wotmod` into `World_of_Tanks/mods/<game version>/`.
 
@@ -40,8 +42,11 @@ From the top of the repository, with `zip` and Python 2.7, the game's script run
 
 ```sh
 ./build.sh battle-profit                     # dist/maksforge.battle_profit_<version>.wotmod
+mods/battle-profit/bundle.sh 2.4.2.2         # the same with OpenWG Gameface, as a zip for that game version
 ./test.sh battle-profit
 ```
+
+To bundle an already released file instead of a fresh build, pass its path as the second argument of `bundle.sh`.
 
 ## Release
 

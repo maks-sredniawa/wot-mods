@@ -190,6 +190,8 @@ mods/gunner-hud/bundle.sh 2.4.2.2          # the same with GUIFlash, as a zip fo
 ./test.sh gunner-hud
 ```
 
+To bundle an already released file instead of a fresh build, pass its path as the second argument of `bundle.sh`.
+
 ## Release
 
 Bump `<version>` in `src/meta.xml`, merge, then push a tag `gunner-hud-v<version>`. CI builds the `.wotmod` and attaches it to a GitHub release.
