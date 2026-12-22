@@ -1452,7 +1452,7 @@ class SettingsWindowTest(_StubbedGameTest):
 
     def restart_game(self):
         self.mod.fini()
-        for name in [name for name in sys.modules if 'gunner_hud' in name]:
+        for name in [name for name in sys.modules if name.startswith('gui.mods.') and 'gunner_hud' in name]:
             del sys.modules[name]
         self.start_game()
 
