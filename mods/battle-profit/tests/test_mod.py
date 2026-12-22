@@ -328,7 +328,7 @@ class DuringTheNextBattleTest(ModTest):
         self.assertIsNone(self.content(popup))
         self.game.engine.advance(3)
         self.assertEqual(self.content(popup), {
-            'id': '1', 'place': 'battle', 'seconds': 4, 'tank': 'Kolczatka', 'outcome': 'Victory',
+            'id': '1', 'place': 'battle', 'seconds': 8, 'tank': 'Kolczatka', 'outcome': 'Victory',
             'earned': 205744, 'costs': 46930, 'profit': 158814, 'about': False})
         self.assertEqual(self.game.log.exceptions, 0)
 
@@ -536,7 +536,7 @@ class StartTest(ModTest):
         self.start()
         with open(CONFIG_PATH) as f:
             self.assertEqual(json.load(f), {
-                'enabled': True, 'seconds': 6, 'battle_popup': True, 'battle_seconds': 4,
+                'enabled': True, 'seconds': 6, 'battle_popup': True, 'battle_seconds': 8,
                 'hide_game_notice': True, 'results_screen': True})
 
     def test_seconds_come_from_the_config(self):

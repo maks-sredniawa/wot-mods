@@ -120,6 +120,12 @@ function later(ms, action) {
     timers.push(setTimeout(action, ms));
 }
 
+function logPlace(place) {
+    const at = box.getBoundingClientRect();
+    log("info", "visible in the " + place + " at " + [at.left, at.top, at.width, at.height].map(Math.round).join(" ")
+        + " of " + window.innerWidth + "x" + window.innerHeight);
+}
+
 function show(content) {
     const sameBattle = box && shownId === content.id;
     clear();
@@ -133,6 +139,7 @@ function show(content) {
         later(30, function () { box.classList.add("mfbp-toast--in"); });
     }
     send("onShown", { id: content.id });
+    later(ENTER_MS + 100, function () { logPlace(content.place); });
     later(ENTER_MS + content.seconds * 1000, function () { box.classList.add("mfbp-toast--out"); });
     later(ENTER_MS + content.seconds * 1000 + EXIT_MS, function () {
         clear();
