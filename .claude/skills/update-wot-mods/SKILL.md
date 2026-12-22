@@ -13,10 +13,11 @@ On a clean, freshly pulled `main`, run `wot.py status`.
 
 - The target is the **installed** version. A newer one exists only once Steam has updated the game.
 - `NOT IN mods.json`: a mod with no WG Mods page. Update it everywhere else and name it in the report.
-- Everything `up to date` and the baseline on the installed version: say so and stop.
+- `NOT INSTALLED`: an earlier run could not install it because the game was open, or the update started a new mods folder. It is on the list for this run, even when WG Mods is up to date.
+- Everything `installed` and `up to date`, and the baseline on the installed version: say so and stop.
 - A newer OpenWG Gameface or GUIFlash than the pinned one: read its release notes. If they mention the new game version, move the pin and its checksum in that mod's `bundle.sh`, in the step 3 pull request.
 
-Done when every mod is either up to date or on the list for this run.
+Done when every mod is either installed and up to date or on the list for this run.
 
 ## 2. Check the game code
 
@@ -48,6 +49,8 @@ Other mods do not wait for this one: carry on with the proven ones.
 
 For a mod that needs the game, tell the owner in one or two plain sentences what to do there (its README says what it shows), then read `wot.py log`. **Proven** means its own lines are there from the new version, it showed what it should, and there are 0 errors.
 
+Done when `wot.py status` says `installed` for every mod. If the owner cannot close the game now, end the report with what is still to install; the next run picks it up.
+
 When no mod is broken, unknown or waiting for the game, run `wot.py accept`, which makes this version the baseline.
 
 ## 5. Upload to WG Mods
@@ -62,6 +65,7 @@ Upload only proven mods.
 
 - `does not offer this game version yet`: WG adds it some hours after the update. Finish the rest and tell the owner to run the skill again later.
 - `skipped, mod state 1` or `4`: an earlier upload is still in review. Leave it there and say so.
+- `SKIPPED, no file from release`: that version was never released. Push its tag (step 3) and stage it again.
 - An upload that FAILED: read the message and the mod's page before trying again, because the file may have arrived.
 
 Done when `status` or the site shows every proven mod listed or in review for the installed version.

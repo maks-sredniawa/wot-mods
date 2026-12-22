@@ -154,7 +154,7 @@ def cmd_status(_args):
     listed = json.loads((SKILL / 'mods.json').read_text())
     for slug in slugs():
         if slug not in listed:
-            print('%-22s %-8s NOT IN mods.json' % (slug, meta(slug, 'version')))
+            print('%-22s %-8s %-13s NOT IN mods.json' % (slug, meta(slug, 'version'), installed_state(slug)))
             continue
         versions = tried(lambda: wg_versions(listed[slug]['wgmods']))
         if isinstance(versions, str):
@@ -162,7 +162,7 @@ def cmd_status(_args):
         else:
             state = 'up to date' if (meta(slug, 'version'), game) in versions else 'NEEDS %s' % game
             state += '   listed: ' + ', '.join('%s for %s' % pair for pair in versions[:3])
-        print('%-22s %-8s WG Mods %s' % (slug, meta(slug, 'version'), state))
+        print('%-22s %-8s %-13s WG Mods %s' % (slug, meta(slug, 'version'), installed_state(slug), state))
     print('OpenWG Gameface: pinned %s, latest %s' % (
         pinned('battle-profit', 'GAMEFACE'), tried(lambda: fetch(GAMEFACE_RELEASES)[0]['tag_name'].lstrip('v'))))
     print('GUIFlash:        pinned %s, latest %s' % (
@@ -211,8 +211,8 @@ def cmd_diff(args):
         if run.returncode:
             sys.exit('%s is not in %s' % (args.module, package))
         sides.append(run.stdout.splitlines())
-    for line in difflib.unified_diff(*sides, 'baseline', 'installed', lineterm='', n=args.context):
-        print(line)
+    changes = list(difflib.unified_diff(*sides, 'baseline', 'installed', lineterm='', n=args.context))
+    print('\n'.join(changes) if changes else '%s did not change' % args.module)
 
 
 def game_running():
@@ -227,14 +227,27 @@ def game_running():
 
 def released(slug, folder):
     tag = '%s-v%s' % (slug, meta(slug, 'version'))
-    name = '%s_%s.wotmod' % (meta(slug, 'id'), meta(slug, 'version'))
-    subprocess.run(['gh', 'release', 'download', tag, '-p', name, '-D', str(folder), '--clobber'], cwd=REPO, check=True)
-    return folder / name
+    run = subprocess.run(['gh', 'release', 'download', tag, '-p', file_name(slug), '-D', str(folder), '--clobber'],
+                         cwd=REPO, capture_output=True, text=True)
+    if run.returncode:
+        print('%s SKIPPED, no file from release %s: %s' % (slug, tag, run.stderr.strip()))
+        return None
+    return folder / file_name(slug)
+
+
+def file_name(slug):
+    return '%s_%s.wotmod' % (meta(slug, 'id'), meta(slug, 'version'))
 
 
 def install_folders():
     folders = [GAME / 'mods' / game_version(), GAME / 'Aslain_custom_mods/mods/version']
     return [folder for folder in folders if folder.is_dir()]
+
+
+def installed_state(slug):
+    in_place = (GAME / 'mods' / game_version()).is_dir() and all(
+        (folder / file_name(slug)).is_file() for folder in install_folders())
+    return 'installed' if in_place else 'NOT INSTALLED'
 
 
 def cmd_install(args):
@@ -251,6 +264,8 @@ def cmd_install(args):
     if not (GAME / 'mods' / game_version()).is_dir():
         sys.exit('No mods/%s folder yet. Start the game once, or run the modpack installer.' % game_version())
     for slug, source in files.items():
+        if source is None:
+            continue
         for folder in folders:
             for old in folder.glob(meta(slug, 'id') + '_*.wotmod'):
                 old.unlink()
@@ -265,8 +280,7 @@ def cmd_install(args):
 def cmd_log(_args):
     lines = (GAME / 'game.log').read_text(encoding='utf-8', errors='replace').splitlines()
     for slug in slugs():
-        name = '%s_%s.wotmod' % (meta(slug, 'id'), meta(slug, 'version'))
-        installed = GAME / 'mods' / game_version() / name
+        installed = GAME / 'mods' / game_version() / file_name(slug)
         if not installed.exists():
             print('%-22s NOT INSTALLED for %s' % (slug, game_version()))
             continue
@@ -295,6 +309,8 @@ def cmd_stage(args):
             print('%s %s is already listed for %s' % (slug, version, game))
             continue
         packed = released(slug, STAGE)
+        if packed is None:
+            continue
         if (REPO / 'mods' / slug / 'bundle.sh').is_file():
             made = subprocess.run([str(REPO / 'mods' / slug / 'bundle.sh'), game, str(packed)],
                                   capture_output=True, text=True, check=True).stdout.strip()

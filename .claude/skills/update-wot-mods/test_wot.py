@@ -179,6 +179,57 @@ class CheckTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'nowhere is not in'):
             wot.cmd_diff(mock.Mock(module='nowhere', context=3))
 
+    def install(self, running=False, released=None):
+        out = io.StringIO()
+        with mock.patch.object(wot, 'game_running', return_value=running), \
+                mock.patch.object(wot, 'released', side_effect=released or self.release), contextlib.redirect_stdout(out):
+            wot.cmd_install(mock.Mock(mods=[], built=False))
+        return out.getvalue()
+
+    def release(self, slug, folder):
+        (folder / wot.file_name(slug)).write_text('released')
+        return folder / wot.file_name(slug)
+
+    def mods_folders(self):
+        folders = [self.root / 'game/mods/1.0.0.0', self.root / 'game/Aslain_custom_mods/mods/version']
+        for folder in folders:
+            folder.mkdir(parents=True)
+            (folder / 'maksforge.mine_0.9.0.wotmod').write_text('old')
+            (folder / 'other.mod_1.0.0.wotmod').write_text('theirs')
+        return folders
+
+    def test_install_replaces_only_the_mod_in_both_folders(self):
+        folders = self.mods_folders()
+        self.assertEqual(wot.installed_state('mine'), 'NOT INSTALLED')
+        self.install()
+        for folder in folders:
+            self.assertEqual({path.name: path.read_text() for path in folder.iterdir()},
+                             {'maksforge.mine_1.0.0.wotmod': 'released', 'other.mod_1.0.0.wotmod': 'theirs'})
+        self.assertEqual(wot.installed_state('mine'), 'installed')
+        (folders[1] / 'maksforge.mine_1.0.0.wotmod').unlink()
+        self.assertEqual(wot.installed_state('mine'), 'NOT INSTALLED')
+
+    def test_install_leaves_everything_alone_while_the_game_runs_or_without_a_release(self):
+        folders = self.mods_folders()
+        with self.assertRaisesRegex(SystemExit, 'running'):
+            self.install(running=True)
+        self.install(released=lambda slug, folder: None)
+        for folder in folders:
+            self.assertEqual((folder / 'maksforge.mine_0.9.0.wotmod').read_text(), 'old')
+
+    def test_a_new_game_version_makes_the_mod_not_installed(self):
+        self.mods_folders()
+        self.install()
+        self.game('2.0.0.0', {})
+        self.assertEqual(wot.installed_state('mine'), 'NOT INSTALLED')
+
+    def test_a_missing_release_is_skipped_with_its_reason(self):
+        out = io.StringIO()
+        failed = mock.Mock(returncode=1, stderr='release not found\n')
+        with mock.patch.object(wot.subprocess, 'run', return_value=failed), contextlib.redirect_stdout(out):
+            self.assertIsNone(wot.released('mine', self.root))
+        self.assertIn('mine SKIPPED, no file from release mine-v1.0.0: release not found', out.getvalue())
+
     def test_stage_carries_on_past_a_mod_without_a_page(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
