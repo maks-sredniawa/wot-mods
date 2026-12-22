@@ -124,6 +124,7 @@ def uses(folder):
                 for alias in node.names:
                     modules.setdefault(node.module, set()).add(alias.name)
                     modules.setdefault(node.module + '.' + alias.name, set())
+                    words.add(alias.name)
             elif isinstance(node, ast.Str):
                 if '.' in node.s and ' ' not in node.s:
                     modules.setdefault(node.s, set())

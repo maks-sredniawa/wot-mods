@@ -130,6 +130,12 @@ class CheckTest(unittest.TestCase):
         self.game('2', self.replaced('gui/panel.py', 'LIMIT = 5', 'LIMIT = 6'))
         self.assertEqual(self.check(), ('CHANGED', ['changed: gui.panel: <module level>']))
 
+    def test_a_new_value_of_a_constant_imported_under_another_name_is_a_change(self):
+        self.mod.write_text(MOD.replace('import LIMIT, Panel', 'import LIMIT as MOST, Panel'))
+        self.accept()
+        self.game('2', self.replaced('gui/panel.py', 'LIMIT = 5', 'LIMIT = 6'))
+        self.assertEqual(self.check(), ('CHANGED', ['changed: gui.panel: <module level>']))
+
     def test_a_new_value_of_a_constant_read_through_its_module_is_a_change(self):
         self.mod.write_text(MOD.replace('from gui.panel import LIMIT, Panel', 'from gui import panel')
                             .replace('Panel()', 'panel.Panel(panel.LIMIT)').replace('Panel.draw', 'panel.Panel.draw'))
