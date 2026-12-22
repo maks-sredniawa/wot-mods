@@ -104,6 +104,7 @@ class BattlePopups(Popups):
 
     def __init__(self, seconds):
         super(BattlePopups, self).__init__('battle', seconds)
+        self.visit = 0
         self._loaded = False
 
     def start(self):
@@ -111,6 +112,7 @@ class BattlePopups(Popups):
         self._render()
 
     def stop(self):
+        self.visit += 1
         self._loaded = False
         del self._queue[:]
 

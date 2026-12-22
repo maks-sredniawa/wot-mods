@@ -55,8 +55,13 @@ def _hide_game_notice(battle):
     original = BattleNotifier.resultsNotificationReceived
 
     def received(notifier, message):
-        if not battle.is_open():
-            original(notifier, message)
+        try:
+            replaced = battle.is_open()
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
+            replaced = False
+        if not replaced:
+            return original(notifier, message)
 
     BattleNotifier.resultsNotificationReceived = received
 
@@ -78,11 +83,12 @@ def _add_child(view_class, layout_id, make):
 
     def with_child(view):
         children = original(view)
-        children = dict.fromkeys(children) if isinstance(children, tuple) else dict(children)
         try:
+            extended = dict.fromkeys(children) if isinstance(children, tuple) else dict(children)
             child = make(view)
             if child:
-                children[layout_id] = lambda: child
+                extended[layout_id] = lambda: child
+                return extended
         except Exception:
             LOG_CURRENT_EXCEPTION()
         return children

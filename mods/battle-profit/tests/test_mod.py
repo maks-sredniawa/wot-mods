@@ -424,6 +424,54 @@ class DuringTheNextBattleTest(ModTest):
         self.game.battle_left()
         self.assertIsNone(self.content(self.load_battle().popup))
 
+    def test_a_message_around_the_end_of_the_loading_screen_shows_in_that_battle(self):
+        self.start()
+        popup = self.game.enter_battle().popup
+        self.receive(message_data())
+        self.game.engine.advance(1)
+        self.game.battle_loaded()
+        self.game.engine.advance(2)
+        self.assertEqual(self.content(popup)['earned'], 205744)
+
+    def leave(self, screen):
+        screen.close()
+        self.game.battle_left()
+        self.game.engine.current = None
+
+    def assert_only_the_garage_shows_it(self):
+        self.answer(1, battle())
+        garage = self.game.open_garage()
+        self.assertEqual(self.content(garage)['profit'], 158814)
+        self.finish(garage)
+        garage.destroy()
+        popup = self.load_battle().popup
+        self.game.engine.advance(3)
+        self.assertIsNone(self.content(popup))
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_a_message_just_before_leaving_does_not_come_up_in_a_later_battle(self):
+        self.start()
+        screen = self.load_battle()
+        self.receive(message_data())
+        self.game.engine.advance(1)
+        self.leave(screen)
+        self.game.engine.advance(5)
+        self.assert_only_the_garage_shows_it()
+
+    def test_nor_does_one_on_the_way_back_to_the_garage(self):
+        self.start()
+        self.leave(self.load_battle())
+        self.receive(message_data())
+        self.game.engine.advance(5)
+        self.assert_only_the_garage_shows_it()
+
+    def test_nor_does_one_still_waiting_for_payments_when_that_battle_starts(self):
+        self.start()
+        screen = self.load_battle()
+        self.receive(message_data())
+        self.leave(screen)
+        self.assert_only_the_garage_shows_it()
+
     def test_it_can_be_switched_off(self):
         self.start({'battle_popup': False})
         screen = self.game.enter_battle()
@@ -528,6 +576,57 @@ class ResultsScreenTest(ModTest):
         self.start({'results_screen': False})
         self.game.shown_results[1] = battle()
         self.assertIsNone(self.game.results_screen().open())
+
+
+class FailingInsideTheGameTest(ModTest):
+
+    def break_down(self, *args):
+        raise ValueError('the mod failed')
+
+    def battle_popups(self):
+        return importlib.import_module('gui.mods.maksforge_battle_profit.results')._popups['battle']
+
+    def test_a_screen_with_unknown_children_keeps_them(self):
+        self.start()
+        self.game.shown_results[1] = battle()
+        for screen in (self.game.hud, self.game.results_screen):
+            for children in (None, [1, 2]):
+                screen.children = children
+                self.game.log.exceptions = 0
+                self.assertIs(screen()._getChildComponents(), children)
+                self.assertEqual(self.game.log.exceptions, 1)
+
+    def test_a_screen_the_mod_cannot_add_to_keeps_its_own_children(self):
+        self.start()
+        self.assertIs(self.game.results_screen()._getChildComponents(), self.game.results_screen.children)
+        self.assertEqual(self.game.log.exceptions, 1)
+
+    def test_the_games_own_notice_still_shows(self):
+        self.start()
+        self.battle_popups().is_open = self.break_down
+        self.game.notifier.resultsNotificationReceived('kept')
+        self.assertEqual((self.game.notices, self.game.log.exceptions), (['kept'], 1))
+
+    def test_moving_between_the_garage_and_a_battle_goes_on(self):
+        self.start()
+        self.battle_popups().start = self.battle_popups().stop = self.break_down
+        for moved in (self.game.battle_loaded, self.game.battle_left, self.game.lobby_left):
+            self.game.log.exceptions = 0
+            moved()
+            self.assertEqual(self.game.log.exceptions, 1)
+
+    def test_the_results_screen_still_opens(self):
+        self.start()
+        self.game.shown_results[1] = battle()
+        importlib.import_module('gui.mods.maksforge_battle_profit.views').ResultsView.show = self.break_down
+        self.game.results_screen().open()
+        self.assertEqual(self.game.log.exceptions, 1)
+
+    def test_the_games_own_failures_are_not_hidden(self):
+        self.start()
+        self.game.hud.children = property(self.break_down)
+        self.assertRaises(ValueError, self.game.hud()._getChildComponents)
+        self.assertEqual(self.game.log.exceptions, 0)
 
 
 class StartTest(ModTest):

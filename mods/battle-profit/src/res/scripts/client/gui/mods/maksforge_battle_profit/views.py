@@ -118,7 +118,10 @@ class ResultsView(_View):
 
     def _onLoading(self, *args, **kwargs):
         super(ResultsView, self)._onLoading(*args, **kwargs)
-        self.show(json.dumps(self.__summary))
+        try:
+            self.show(json.dumps(self.__summary))
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
 
     def _getEvents(self):
         return super(ResultsView, self)._getEvents() + ((self.viewModel.onShown, self.__onShown),)

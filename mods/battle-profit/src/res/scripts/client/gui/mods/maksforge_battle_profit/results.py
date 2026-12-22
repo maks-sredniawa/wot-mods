@@ -33,7 +33,7 @@ def install(garage, battle):
     g_messengerEvents.serviceChannel.onChatMessageReceived += _on_message
     g_playerEvents.onAccountBecomeNonPlayer += _on_lobby_left
     g_playerEvents.onAvatarReady += _on_battle_loaded
-    g_playerEvents.onAvatarBecomeNonPlayer += _on_battle_left
+    g_playerEvents.onAvatarBecomeNonPlayer += _stop_battle_popups
     g_eventBus.addListener(events.LobbySimpleEvent.BATTLE_RESULTS_PROCESSED, _on_lobby_ready, EVENT_BUS_SCOPE.LOBBY)
 
 
@@ -46,7 +46,7 @@ def uninstall():
     g_messengerEvents.serviceChannel.onChatMessageReceived -= _on_message
     g_playerEvents.onAccountBecomeNonPlayer -= _on_lobby_left
     g_playerEvents.onAvatarReady -= _on_battle_loaded
-    g_playerEvents.onAvatarBecomeNonPlayer -= _on_battle_left
+    g_playerEvents.onAvatarBecomeNonPlayer -= _stop_battle_popups
     g_eventBus.removeListener(events.LobbySimpleEvent.BATTLE_RESULTS_PROCESSED, _on_lobby_ready, EVENT_BUS_SCOPE.LOBBY)
     _popups.clear()
     _pending.clear()
@@ -64,16 +64,23 @@ def on_garage_opened():
 def _on_lobby_left(*_):
     _lobby['visit'] += 1
     _lobby['ready'] = False
+    _stop_battle_popups()
 
 
 def _on_battle_loaded(*_):
-    if _popups['battle']:
-        _popups['battle'].start()
+    try:
+        if _popups['battle']:
+            _popups['battle'].start()
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
 
 
-def _on_battle_left(*_):
-    if _popups['battle']:
-        _popups['battle'].stop()
+def _stop_battle_popups(*_):
+    try:
+        if _popups['battle']:
+            _popups['battle'].stop()
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
 
 
 def _on_lobby_ready(*_):
@@ -110,7 +117,8 @@ def _on_message(_, message):
         if _lobby['ready']:
             _start(arena_id)
         elif _popups['battle'] and _cache() is None:
-            BigWorld.callback(PAID_MESSAGES_SECONDS, lambda: _show_in_battle(arena_id, message.data))
+            visit = _popups['battle'].visit
+            BigWorld.callback(PAID_MESSAGES_SECONDS, lambda: _show_in_battle(arena_id, message.data, visit))
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
@@ -119,9 +127,9 @@ def _is_old(message):
     return bool(message.sentTime) and time.time() - message.sentTime > MAX_AGE_SECONDS
 
 
-def _show_in_battle(arena_id, data):
+def _show_in_battle(arena_id, data, visit):
     try:
-        if _cache() is not None or not _popups:
+        if not _popups or visit != _popups['battle'].visit or _cache() is not None:
             return
         tank = profit.only_tank(data.get('playerVehicles') or {})
         paid = costs.take_paid(tank)
