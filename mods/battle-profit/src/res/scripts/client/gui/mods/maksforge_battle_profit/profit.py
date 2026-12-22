@@ -31,10 +31,13 @@ def only_tank(vehicles):
     return tanks[0] if len(tanks) == 1 else None
 
 
-def from_message(message_data, tank_name, costs=None):
+def reported_income(message_data):
+    return message_data.get('credits', 0) - message_data.get('creditsToDraw', 0)
+
+
+def from_message(message_data, tank_name, earned, costs=None):
     """What the battle message tells. It has no costs, so without them there is no profit either."""
     is_winner = message_data.get('isWinner', 0)
-    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0)
     return {
         'tank': _tanks(message_data.get('playerVehicles') or {}, tank_name),
         'outcome': WIN if is_winner > 0 else DEFEAT if is_winner < 0 else DRAW,

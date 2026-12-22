@@ -10,7 +10,9 @@ How it counts:
 
 - **Profit** is the credits earned minus automatic repair, ammunition and consumables, the same sum as the total in the game's own battle report. Gold and bonds are not counted, nor are directives that are bought again automatically.
 - **Several battles** show one after another. A battle that ends while you are already in the next one shows again, with the exact profit, when you are back in the garage.
-- **Costs during a battle:** the game hands out the exact results only in the garage. Until then the mod adds up the repair, ammunition and consumables payments the game reports. When it reports none, the pop-up says *about* and uses the average of your last ten battles in that tank, kept in `mods/configs/maksforge.battle_profit/costs.json`.
+- **During a battle** the game hands out no exact results, only a message, so the profit there is usually an estimate marked *about*:
+  - **Earned:** the message can leave out a bonus such as the premium account's. The mod adds as much as was missing the last time, kept in `mods/configs/maksforge.battle_profit/income.json`. The first pop-up after installing doesn't know that yet and can be too low.
+  - **Costs** are the repair, ammunition and consumables payments the game reports. When it reports none, the mod uses the average of your last ten battles in that tank, kept in `costs.json` in the same folder.
 - **Costs not known yet:** the pop-up says *Counting costs* and never calls the earned credits profit.
 
 The mod reads only your own battle results. The game's own notifications in the garage stay. All of this is for random battles and the main garage; other modes and their garages (Onslaught, Frontline, events) don't have it.

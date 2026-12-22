@@ -3,7 +3,7 @@ import time
 import BigWorld
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_NOTE
 
-from gui.mods.maksforge_battle_profit import costs, profit
+from gui.mods.maksforge_battle_profit import costs, income, profit
 from gui.mods.maksforge_battle_profit.config import MAX_AGE_SECONDS
 
 LOG_PREFIX = '[maksforge.battle_profit]'
@@ -29,6 +29,7 @@ def install(garage, battle):
     if _popups:
         return
     costs.load()
+    income.load()
     _popups.update(garage=garage, battle=battle)
     g_messengerEvents.serviceChannel.onChatMessageReceived += _on_message
     g_playerEvents.onAccountBecomeNonPlayer += _on_lobby_left
@@ -106,7 +107,7 @@ def _on_message(_, message):
             return
         _seen.add(arena_id)
         _pending[arena_id] = {'order': len(_seen), 'received': time.time(), 'data': message.data, 'busy': False,
-                              'attempts': 0, 'shown': False}
+                              'attempts': 0, 'shown': False, 'in_battle': False}
         if _lobby['ready']:
             _start(arena_id)
         elif _popups['battle'] and _cache() is None:
@@ -126,9 +127,13 @@ def _show_in_battle(arena_id, data):
         tank = profit.only_tank(data.get('playerVehicles') or {})
         paid = costs.take_paid(tank)
         cost = costs.usual(tank) if paid is None else paid
-        summary = dict(profit.from_message(data, tank_name, cost), about=paid is None and cost is not None)
-        LOG_NOTE(LOG_PREFIX, 'during the next battle: earned %s, costs %s (%s)' % (
-            summary['earned'], cost, 'reported' if paid is not None else 'usual'))
+        reported = profit.reported_income(data)
+        earned, estimated = income.estimate(reported)
+        summary = dict(profit.from_message(data, tank_name, earned, cost), about=cost is not None and (paid is None or estimated))
+        if arena_id in _pending:
+            _pending[arena_id]['in_battle'] = True
+        LOG_NOTE(LOG_PREFIX, 'during the next battle: earned %s (reported %s), costs %s (%s)' % (
+            earned, reported, cost, 'reported' if paid is not None else 'usual'))
         _popups['battle'].show(arena_id, summary)
     except Exception:
         LOG_CURRENT_EXCEPTION()
@@ -170,16 +175,18 @@ def _on_results(arena_id, code, results):
         if code <= 0 or not results:
             BigWorld.callback(RETRY_SECONDS, lambda: _request(arena_id))
             return
-        shown = _pending.pop(arena_id)['shown']
+        battle = _pending.pop(arena_id)
         summary = profit.from_results(results, tank_name)
         if summary is None:
             return
         LOG_NOTE(LOG_PREFIX, 'earned %(earned)d, costs %(costs)d, profit %(profit)d' % summary)
+        if battle['in_battle']:
+            income.learn(profit.reported_income(battle['data']), summary['earned'])
         tank = profit.only_tank(results['personal'])
         if tank is not None:
             costs.remember(tank, summary['costs'])
         garage = _popups['garage']
-        (garage.update if shown else garage.show)(arena_id, summary)
+        (garage.update if battle['shown'] else garage.show)(arena_id, summary)
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
@@ -190,7 +197,7 @@ def _show_without_costs(arena_id):
         if battle is None or battle['shown'] or _cache() is None:
             return
         battle['shown'] = True
-        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name))
+        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name, profit.reported_income(battle['data'])))
     except Exception:
         LOG_CURRENT_EXCEPTION()
 

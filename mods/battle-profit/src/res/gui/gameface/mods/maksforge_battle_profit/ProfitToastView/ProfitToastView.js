@@ -10,7 +10,6 @@ const EXIT_MS = 400;
 
 const model = ModelObserver(MODEL_NAME);
 
-let region = null;
 let box = null;
 let shownId = null;
 let timers = [];
@@ -83,6 +82,7 @@ function total(content) {
 function build(content) {
     const outcome = content.profit === null ? "unknown" : content.profit < 0 ? "loss" : "profit";
     const toast = el("mfbp-toast mfbp-toast--" + content.place + " mfbp-toast--" + outcome);
+    toast.setAttribute("role", "status");
     toast.style.fontSize = 10 * scale() + "rem";
     const head = el("mfbp-head");
     head.appendChild(el("mfbp-tank", content.tank));
@@ -126,7 +126,7 @@ function show(content) {
     shownId = content.id;
     box = build(content);
     if (content.place === "garage") placeInGarage(box);
-    region.appendChild(box);
+    document.body.appendChild(box);
     if (sameBattle) {
         box.classList.add("mfbp-toast--in");
     } else {
@@ -138,14 +138,6 @@ function show(content) {
         clear();
         send("onDone", { id: content.id });
     });
-}
-
-function announcer() {
-    const region = document.createElement("div");
-    region.setAttribute("role", "status");
-    region.setAttribute("aria-live", "polite");
-    document.body.appendChild(region);
-    return region;
 }
 
 let shownContent = "";
@@ -165,7 +157,6 @@ function safeRender() {
 engine.whenReady.then(function () {
     if (window.__mfbpProfitToast) return;
     window.__mfbpProfitToast = true;
-    region = announcer();
     model.onUpdate(safeRender);
     model.subscribe();
     safeRender();
