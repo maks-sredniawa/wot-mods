@@ -2,12 +2,15 @@
 import math
 import re
 
+import BigWorld
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_NOTE
 
 LOG_PREFIX = '[maksforge.mouse_and_zoom]'
 MIN_ZOOM = 1.0
 MAX_ZOOM = 100.0
 MAX_STEPS = 20
+GAME_NARROWEST_VIEW = 0.017
+NARROWEST_VIEW = 0.005
 
 _original = {}
 
@@ -56,6 +59,7 @@ def install(settings):
         zooms = camera._cfg['zooms']
         return get_zooms(camera) if zooms == _original.get('zooms', zooms) else zooms
 
+    _widen_limit(wanted)
     _original.update(camera=SniperCamera, wanted=wanted, methods={'_readConfigs': read_configs, '_SniperCamera__getZooms': get_zooms})
     SniperCamera._readConfigs = read_then_replace
     SniperCamera._SniperCamera__getZooms = get_all_zooms
@@ -78,9 +82,28 @@ def _replace(camera, own_steps):
         shake['zoomExposure'] = list(game_shake)
 
 
+def _widen_limit(wanted):
+    """The game never narrows its view below 0.017 radians, which is about x60, so a higher step would not magnify more."""
+    from AvatarInputHandler.cameras import FovExtended
+    game_limit = FovExtended.__dict__['clampFov']
+    checked_views = set()
+
+    def clamp(view):
+        if view >= GAME_NARROWEST_VIEW or not wanted():
+            return game_limit.__get__(None, FovExtended)(view)
+        view = max(NARROWEST_VIEW, view)
+        if view not in checked_views:
+            checked_views.add(view)
+            BigWorld.callback(0.2, lambda: LOG_NOTE(LOG_PREFIX, 'narrow view: asked %.4f, the game shows %.4f' % (
+                view, BigWorld.projection().fov)))
+        return view
+
+    FovExtended.clampFov = staticmethod(clamp)
+    _original['limit'] = (FovExtended, game_limit)
+
+
 def apply_now():
     """Gives the sniper sights of the running battle the steps chosen a moment ago."""
-    import BigWorld
     sights = getattr(getattr(BigWorld.player(), 'inputHandler', None), 'ctrls', None) or {}
     for sight in sights.values():
         camera = getattr(sight, 'camera', None)
@@ -90,6 +113,8 @@ def apply_now():
 
 def uninstall():
     if _original:
+        owner, game_limit = _original['limit']
+        owner.clampFov = game_limit
         for name, method in _original['methods'].items():
             setattr(_original['camera'], name, method)
         _original.clear()

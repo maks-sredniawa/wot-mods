@@ -114,6 +114,14 @@ class SettingsApi(object):
         self.updateModSettings(self.linkage, dict(self.page))
 
 
+class FovExtended(object):
+    projection = type('Projection', (), {'fov': 1.0})()
+
+    @staticmethod
+    def clampFov(fov):
+        return min(3.12, max(0.017, fov))
+
+
 class SniperCamera(object):
     """The parts of the game's camera that deal with zoom, including its one shake value per zoom step.
 
@@ -386,7 +394,9 @@ class Game(object):
         self.keys = type('InputHandler', (), {'onKeyDown': Event()})()
         self.flash = GuiFlash()
         module('Keys', KEY_ESCAPE='ESC')
-        module('BigWorld', player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
+        self.view = type('FovExtended', (object,), {'clampFov': FovExtended.__dict__['clampFov']})
+        module('AvatarInputHandler.cameras', FovExtended=self.view)
+        module('BigWorld', projection=lambda: FovExtended.projection, player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
         sys.modules['gui'].InputHandler = module('gui.InputHandler', g_instance=self.keys)
         module('messenger').__path__ = []
         sys.modules['messenger'].MessengerEntry = module(

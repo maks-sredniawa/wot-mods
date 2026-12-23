@@ -458,6 +458,18 @@ class ZoomTest(ModTest):
         self.assertEqual(camera.shake(), 0.2)
         self.assertEqual(self.scrolled(camera), GAME_ZOOMS)
 
+    def test_high_steps_get_past_the_games_narrowest_view(self):
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 50, 100]})
+        game = game_stubs.FovExtended.clampFov
+        self.assertEqual([self.game.view.clampFov(1.05 / step) for step in (50, 100, 1000)], [1.05 / 50, 1.05 / 100, 0.005])
+        self.assertEqual((self.game.view.clampFov(9), game(1.05 / 100)), (3.12, 0.017))
+        self.game.clock.run(1)
+        self.assertEqual(self.game.log.exceptions, 0)
+        self.game.api.apply(customZoom=False)
+        self.assertEqual(self.game.view.clampFov(1.05 / 100), 0.017)
+        self.mod.fini()
+        self.assertIs(self.game.view.__dict__['clampFov'], game_stubs.FovExtended.__dict__['clampFov'])
+
     def test_every_later_camera_has_a_shake_value_for_each_step(self):
         self.start({'custom_zoom': True, 'zoom_steps': [2, 4, 8, 16, 25, 40, 60]})
         self.game.sniper()
