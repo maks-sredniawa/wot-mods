@@ -133,8 +133,26 @@ class SniperCamera(object):
 
     def __init__(self, zoom=2.0):
         self.saved_zoom = zoom
+        self.camera = object()
+        self.shown = None
+        self.left = False
         self.__dynamicCfg = {}
         self._readConfigs('section')
+        self.__zoom = self._cfg['zoom']
+
+    def enable(self):
+        self.shared['active'] = self.camera
+        self.__zoom = self._cfg['zoom']
+        self.__applyZoom(self.__zoom)
+
+    def __applyZoom(self, zoom):
+        self.shown = zoom
+
+    def __updateZoom(self):
+        zooms = self.__getZooms()
+        self._cfg['zoom'] = self.__zoom = min(zooms[-1], max(zooms[0], self.__zoom))
+        if self.camera is self.shared['active']:
+            self.__applyZoom(self.__zoom)
 
     @property
     def _baseCfg(self):
@@ -158,15 +176,19 @@ class SniperCamera(object):
     def __getZooms(self):
         return self._cfg['zooms'] if self.increased else self._cfg['zooms'][:3]
 
-    def scroll(self):
-        higher = [step for step in self.__getZooms() if step > self._cfg['zoom']]
-        if higher:
-            self._cfg['zoom'] = higher[0]
-        return self._cfg['zoom']
+    def scroll(self, direction=1):
+        zooms, before = self.__getZooms(), self.__zoom
+        if direction < 0 and before == zooms[0]:
+            self.left = True
+        further = [step for step in zooms[::direction] if (step - before) * direction > 0]
+        if further:
+            self._cfg['zoom'] = self.__zoom = further[0]
+            self.__applyZoom(self.__zoom)
+        return self.__zoom
 
     def shake(self):
         zooms = self._cfg['zooms']
-        index = zooms.index(self._cfg['zoom']) if self._cfg['zoom'] in zooms else 0
+        index = zooms.index(self.__zoom) if self.__zoom in zooms else 0
         return self.__dynamicCfg['zoomExposure'][index]
 
 
@@ -381,7 +403,7 @@ class Game(object):
         sys.modules['gui.mods'].__path__ = [MODS_DIR]
         self.sniper = type('SniperCamera', (object,), dict((name, value) for name, value in SniperCamera.__dict__.items()
                                                             if name not in ('__dict__', '__weakref__')))
-        self.sniper.shared = {'base': {}, 'cfg': {}}
+        self.sniper.shared = {'base': {}, 'cfg': {}, 'active': None}
         module('AvatarInputHandler.DynamicCameras.SniperCamera', SniperCamera=self.sniper)
         module('account_helpers.AccountSettings', AccountSettings=AccountSettings)
         module('account_helpers.settings_core.settings_constants', CONTROLS=type('CONTROLS', (), {
@@ -402,7 +424,7 @@ class Game(object):
             'clampFov': FovExtended.__dict__['clampFov'], 'actualDefaultVerticalFov': 1.05, 'horizontalFov': 95.0,
             'instance': classmethod(lambda owner: owner())})
         module('AvatarInputHandler.cameras', FovExtended=self.view)
-        module('BigWorld', projection=lambda: FovExtended.projection, player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
+        module('BigWorld', projection=lambda: FovExtended.projection, camera=lambda: self.sniper.shared['active'], player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
         sys.modules['gui'].InputHandler = module('gui.InputHandler', g_instance=self.keys)
         module('messenger').__path__ = []
         sys.modules['messenger'].MessengerEntry = module(

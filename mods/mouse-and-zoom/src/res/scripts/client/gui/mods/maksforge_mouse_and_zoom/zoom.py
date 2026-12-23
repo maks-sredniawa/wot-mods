@@ -12,6 +12,8 @@ MIN_ZOOM = 1.0
 MAX_ZOOM = 100.0
 MAX_STEPS = 20
 GAME_NARROWEST_VIEW = 0.017
+TOLERANCE = 1.02
+WIDEST_LIMIT = round(GAME_NARROWEST_VIEW * TOLERANCE, 5)
 
 _original = {}
 
@@ -58,8 +60,12 @@ def install(settings):
             LOG_CURRENT_EXCEPTION()
 
     def get_all_zooms(camera):
-        zooms = camera._cfg['zooms']
-        return get_zooms(camera) if zooms == _original.get('zooms', zooms) else zooms
+        try:
+            if _original.get('own_steps'):
+                return camera._cfg['zooms']
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
+        return get_zooms(camera)
 
     _widen_limit(settings, wanted)
     _original.update(camera=SniperCamera, wanted=wanted, methods={'_readConfigs': read_configs, '_SniperCamera__getZooms': get_zooms})
@@ -74,9 +80,11 @@ def _replace(camera, own_steps):
     shake = camera._SniperCamera__dynamicCfg
     game_shake = _original.setdefault('shake', list(shake['zoomExposure']))
     steps = own_steps or game_zooms
-    if config['zooms'] != steps:
+    switched = _original.get('own_steps', False) != bool(own_steps)
+    _original['own_steps'] = bool(own_steps)
+    if switched or config['zooms'] != steps:
         camera._baseCfg['zooms'] = config['zooms'] = list(steps)
-        config['zoom'] = min(steps, key=lambda step: abs(step - config['zoom']))
+        config['zoom'] = _nearest(camera, config['zoom'])
         LOG_NOTE(LOG_PREFIX, 'zoom steps: ' + written(steps))
     if steps != game_zooms:
         shake['zoomExposure'] = exposures(steps, game_zooms, game_shake)
@@ -84,10 +92,20 @@ def _replace(camera, own_steps):
         shake['zoomExposure'] = list(game_shake)
 
 
+def _nearest(camera, zoom):
+    return min(camera._SniperCamera__getZooms(), key=lambda step: abs(step - zoom))
+
+
+def narrowest_view(settings):
+    value = settings['narrowest_view']
+    usable = isinstance(value, (int, float)) and 0 < value <= WIDEST_LIMIT
+    return value if usable else config.DEFAULTS['narrowest_view']
+
+
 def highest(settings):
     """The highest zoom that still magnifies: the player's field of view divided by the narrowest view there is."""
     from AvatarInputHandler.cameras import FovExtended
-    return max(MIN_ZOOM, min(MAX_ZOOM, math.floor(FovExtended.instance().actualDefaultVerticalFov / settings['narrowest_view'])))
+    return max(MIN_ZOOM, math.floor(min(MAX_ZOOM, FovExtended.instance().actualDefaultVerticalFov / narrowest_view(settings))))
 
 
 def field_of_view():
@@ -107,16 +125,22 @@ def _widen_limit(settings, wanted):
         shown = BigWorld.projection().fov
         asked['checked'].add(view)
         LOG_NOTE(LOG_PREFIX, 'narrow view: asked %.5f, the game shows %.5f' % (view, shown))
-        if view * 1.02 < shown <= GAME_NARROWEST_VIEW * 1.02:
+        if view * TOLERANCE < shown <= WIDEST_LIMIT:
             settings['narrowest_view'] = round(shown, 5)
             config.save(settings)
-            apply_now()
+            apply_to_running_battle()
 
     def clamp(view):
-        if view >= GAME_NARROWEST_VIEW or not wanted():
+        try:
+            if view < GAME_NARROWEST_VIEW and wanted():
+                return past_the_limit(view)
             asked['now'] = None
-            return game_limit.__get__(None, FovExtended)(view)
-        view = max(settings['narrowest_view'], view)
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
+        return game_limit.__get__(None, FovExtended)(view)
+
+    def past_the_limit(view):
+        view = max(narrowest_view(settings), view)
         asked['now'] = view
         if view not in asked['checked']:
             BigWorld.callback(0.2, lambda: _safely(check, view))
@@ -133,13 +157,15 @@ def _safely(action, *args):
         LOG_CURRENT_EXCEPTION()
 
 
-def apply_now():
-    """Gives the sniper sights of the running battle the steps chosen a moment ago."""
+def apply_to_running_battle():
     sights = getattr(getattr(BigWorld.player(), 'inputHandler', None), 'ctrls', None) or {}
     for sight in sights.values():
         camera = getattr(sight, 'camera', None)
         if _original and isinstance(camera, _original['camera']):
             _replace(camera, _original['wanted']())
+            if camera.camera is BigWorld.camera():
+                camera._SniperCamera__zoom = _nearest(camera, camera._SniperCamera__zoom)
+                camera._SniperCamera__updateZoom()
 
 
 def uninstall():

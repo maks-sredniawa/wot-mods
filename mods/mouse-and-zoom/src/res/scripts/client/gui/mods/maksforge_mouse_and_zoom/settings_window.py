@@ -5,8 +5,6 @@ from gui.mods.maksforge_mouse_and_zoom import battle_keys, battle_text, config, 
 LINKAGE = 'maksforge.mouse_and_zoom'
 BAR = 'Bar'
 STEP = 0.01
-MIN_SENSITIVITY = 0.01
-# Artillery's bars go past the game's own, which end at 3; the others end with the game's. A typed number may always go on.
 FIELDS = (
     ('arcade', 'Arcade sight', 1.5, 'The normal view from behind the tank.'),
     ('sniper', 'Sniper sight', 1.5, 'The zoomed-in view through the gun sight.'),
@@ -172,7 +170,6 @@ def _on_page(linkage, values):
 
 
 def set_zoom(is_on, steps):
-    """Takes the zoom choice made in the battle window and shows it on the settings page too."""
     _store_zoom({'customZoom': is_on, 'zoomSteps': steps})
     if _state['registered']:
         _push()
@@ -211,9 +208,10 @@ def _sensitivity(templates, values, fields, linked):
         tooltip = _tooltip(label, body + " The same setting as the slider in the game's controls.")
         if linked:
             controls.append(templates.createSlider(
-                label, _bar_of(name), values[_bar_of(name)], MIN_SENSITIVITY, highest, STEP, tooltip=tooltip))
+                label, _bar_of(name), values[_bar_of(name)], sensitivity.LOWEST, highest, STEP, tooltip=tooltip))
         controls.append(templates.createNumericStepper(
-            'or type it' if linked else label, name, values[name], MIN_SENSITIVITY, sensitivity.HIGHEST, STEP, manual=True, tooltip=tooltip))
+            '%s, typed' % label if linked else label, name, values[name], sensitivity.LOWEST, sensitivity.HIGHEST, STEP,
+            manual=True, tooltip=tooltip))
     return controls
 
 

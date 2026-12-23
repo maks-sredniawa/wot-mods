@@ -4,6 +4,7 @@ const HOLD_MS = 400;
 const REPEAT_MS = 80;
 const DRAG_SEND_MS = 100;
 const DOM_WAIT_MS = 300;
+const HEADING = { role: "heading", "aria-level": "2" };
 
 let zoom = null;
 let placed = "";
@@ -26,8 +27,39 @@ function el(className, parent, text, tag) {
     return node;
 }
 
+function describe(node, attributes) {
+    Object.keys(attributes).forEach(function (name) { node.setAttribute(name, attributes[name]); });
+}
+
+function leaveKeyboard() {
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && typeof focused.blur === "function") focused.blur();
+}
+
+function pressable(node, attributes, action) {
+    describe(node, Object.assign({ role: "button", tabindex: "0" }, attributes));
+    node.addEventListener("mousedown", function (event) {
+        event.preventDefault();
+        leaveKeyboard();
+    });
+    node.addEventListener("click", function () {
+        leaveKeyboard();
+        action(false);
+    });
+    node.addEventListener("keydown", function (event) {
+        if (event.keyCode !== 13 && event.keyCode !== 32) return;
+        event.preventDefault();
+        if (!event.repeat) action(true);
+    });
+}
+
 function rounded(row, value) {
     return Math.round(value * row.parts) / row.parts;
+}
+
+function enable(node, disabledClass, on) {
+    node.classList.toggle(disabledClass, !on);
+    node.setAttribute("aria-disabled", String(!on));
 }
 
 function draw(row) {
@@ -35,8 +67,8 @@ function draw(row) {
     row.fill.style.width = share;
     row.thumb.style.left = share;
     row.input.value = row.name ? row.value.toFixed(2) : String(row.value);
-    row.minus.classList.toggle("mfmz-step--disabled", row.value <= row.lowest);
-    row.plus.classList.toggle("mfmz-step--disabled", row.value >= row.top);
+    enable(row.minus, "mfmz-step--disabled", row.value > row.lowest);
+    enable(row.plus, "mfmz-step--disabled", row.value < row.top);
 }
 
 function change(row, value, quiet) {
@@ -104,6 +136,7 @@ function typed(row) {
 
 function key(row, parent, direction, name) {
     const node = el("mfmz-step mfmz-step--" + name, parent);
+    describe(node, { role: "button", "aria-label": (direction > 0 ? "Raise " : "Lower ") + row.label });
     el("mfmz-step-off", node);
     el("mfmz-step-h", node);
     if (direction > 0) el("mfmz-step-v", node);
@@ -117,12 +150,15 @@ function key(row, parent, direction, name) {
 
 function addRow(parent, item) {
     const node = el("mfmz-row" + (item.used ? " mfmz-row--last-used" : ""), parent);
+    describe(node, { role: "group", "aria-label": item.label });
+    if (item.used) node.setAttribute("aria-current", "true");
     el("mfmz-mark", node);
     el("mfmz-label", node, item.label);
-    const row = { name: item.name, value: item.value, lowest: item.lowest, highest: item.highest, top: item.top, step: item.step,
+    const row = { name: item.name, label: item.label, value: item.value, lowest: item.lowest, highest: item.highest, top: item.top, step: item.step,
         parts: item.parts, unsent: false };
     row.control = el("mfmz-control", node);
     const bar = el("mfmz-bar", row.control);
+    bar.setAttribute("aria-hidden", "true");
     el("mfmz-track", bar);
     row.rail = el("mfmz-rail", bar);
     row.fill = el("mfmz-fill", row.rail);
@@ -131,6 +167,7 @@ function addRow(parent, item) {
     row.minus = key(row, row.control, -1, "minus");
     row.input = el("mfmz-value", row.control, undefined, "input");
     row.input.type = "text";
+    row.input.setAttribute("aria-label", item.label);
     row.input.maxLength = 5;
     row.plus = key(row, row.control, 1, "plus");
     el("mfmz-edge", row.control);
@@ -161,7 +198,11 @@ function sendZoom() {
 }
 
 function drawZoom() {
+    const tabindex = zoom.on ? "0" : "-1";
     zoom.section.classList.toggle("mfmz-zoom--off", !zoom.on);
+    zoom.toggle.setAttribute("aria-checked", String(zoom.on));
+    zoom.row.input.setAttribute("tabindex", tabindex);
+    zoom.add.setAttribute("tabindex", tabindex);
     zoom.tiles.textContent = "";
     zoom.steps.forEach(function (step) {
         const tile = el("mfmz-tile", zoom.tiles);
@@ -172,14 +213,23 @@ function drawZoom() {
         const remove = el("mfmz-tile-remove", tile);
         el("mfmz-cross mfmz-cross--a", remove);
         el("mfmz-cross mfmz-cross--b", remove);
-        remove.addEventListener("click", function () {
-            zoom.steps = zoom.steps.filter(function (other) { return other !== step; });
-            drawZoom();
-            sendZoom();
+        pressable(remove, { "aria-label": "Remove x" + step, "aria-disabled": String(!zoom.on), tabindex: tabindex }, function (byKeyboard) {
+            removeStep(step, byKeyboard);
         });
     });
-    zoom.add.classList.toggle("mfmz-add--disabled", zoom.steps.length >= zoom.most);
+    enable(zoom.add, "mfmz-add--disabled", zoom.on && zoom.steps.length < zoom.most);
     later(place);
+}
+
+function removeStep(step, byKeyboard) {
+    if (!zoom.on) return;
+    const index = zoom.steps.indexOf(step);
+    zoom.steps = zoom.steps.filter(function (other) { return other !== step; });
+    drawZoom();
+    sendZoom();
+    if (!byKeyboard) return;
+    const left = zoom.tiles.querySelectorAll(".mfmz-tile-remove");
+    (left[Math.min(index, left.length - 1)] || zoom.add).focus();
 }
 
 function addStep() {
@@ -194,11 +244,11 @@ function addStep() {
 function buildZoom(box, content) {
     zoom = { on: content.on, steps: content.steps, most: content.most, highest: content.highest };
     zoom.section = el("mfmz-zoom", box);
-    const toggle = el("mfmz-toggle", zoom.section);
-    const check = el("mfmz-check", toggle);
+    zoom.toggle = el("mfmz-toggle", zoom.section);
+    const check = el("mfmz-check", zoom.toggle);
     el("mfmz-check-mark", check);
-    el("mfmz-toggle-text", toggle, "Use my own zoom steps");
-    toggle.addEventListener("click", function () {
+    el("mfmz-toggle-text", zoom.toggle, "Use my own zoom steps");
+    pressable(zoom.toggle, { role: "checkbox", "aria-label": "Use my own zoom steps" }, function () {
         zoom.on = !zoom.on;
         drawZoom();
         sendZoom();
@@ -208,7 +258,7 @@ function buildZoom(box, content) {
     zoom.row = addRow(zoom.body, { label: "New step", value: Math.min(30, content.highest), lowest: content.lowest, highest: content.highest, top: content.highest, step: 1, parts: 10 });
     zoom.row.input.maxLength = 5;
     zoom.add = el("mfmz-add", zoom.row.node, "Add");
-    zoom.add.addEventListener("click", addStep);
+    pressable(zoom.add, { "aria-label": "Add the new step" }, addStep);
     el("mfmz-limit", zoom.body, "Your field of view (" + content.view + ") allows a real zoom of up to x" + content.highest
         + (content.highest < content.top ? ". A wider field of view in the game's settings allows more." : "."));
 }
@@ -216,16 +266,16 @@ function buildZoom(box, content) {
 function build(content) {
     const box = el("mfmz-window", document.body);
     const header = el("mfmz-header", box);
-    el("mfmz-title", header, "Mouse sensitivity");
+    describe(el("mfmz-title", header, "Mouse sensitivity"), HEADING);
     el("mfmz-source", header, "Mouse and Zoom");
     el("mfmz-divider", box);
     const list = el("mfmz-rows", box);
     content.sights.forEach(function (sight) {
-        addRow(list, Object.assign({ lowest: 0.01, step: 0.01, parts: 100 }, sight));
+        addRow(list, Object.assign({ step: 0.01, parts: 100 }, sight));
     });
     el("mfmz-divider", box);
     const zoomHeader = el("mfmz-header", box);
-    el("mfmz-title", zoomHeader, "Sniper zoom");
+    describe(el("mfmz-title", zoomHeader, "Sniper zoom"), HEADING);
     el("mfmz-divider", box);
     buildZoom(box, content.zoom);
     el("mfmz-divider", box);

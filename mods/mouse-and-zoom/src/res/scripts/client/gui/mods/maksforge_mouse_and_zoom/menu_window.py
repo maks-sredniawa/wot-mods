@@ -25,7 +25,7 @@ def install(settings, fields, set_zoom):
 
     def change_zoom(is_on, steps):
         set_zoom(is_on, steps)
-        zoom.apply_now()
+        zoom.apply_to_running_battle()
 
     def open_beside_menu(*_):
         if _state['menu'] is not None and settings['enabled']:
@@ -130,7 +130,8 @@ def _fail():
 def _content(settings, fields):
     values = sensitivity.current()
     used = battle_keys.SIGHTS.get(getattr(BigWorld.player().inputHandler, 'ctrlModeName', None))
-    sights = [{'name': name, 'label': label, 'highest': highest, 'top': sensitivity.HIGHEST, 'value': values[name], 'used': name == used}
+    sights = [{'name': name, 'label': label, 'lowest': sensitivity.LOWEST, 'highest': highest, 'top': sensitivity.HIGHEST,
+               'value': values[name], 'used': name == used}
               for name, label, highest, _ in fields]
     steps = zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']
     return json.dumps({'sights': sights, 'zoom': {
