@@ -1,0 +1,80 @@
+.mfef-tanks {
+  position: absolute;
+  left: 15rem;
+  right: 110rem;
+  bottom: 6rem;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.mfef-tanks--fitted {
+  opacity: 1;
+}
+
+.mfef-tanks--fitted.mfef-tanks--disabled {
+  opacity: 0.5;
+}
+
+.mfef-tanks--price {
+  bottom: 10rem;
+}
+
+.mfef-tanks--locked {
+  bottom: 13rem;
+}
+
+.mfef-tanks--large {
+  left: 25rem;
+  bottom: 13rem;
+}
+
+.mfef-tanks--large.mfef-tanks--price {
+  bottom: 17rem;
+}
+
+.mfef-icon {
+  flex-shrink: 0;
+  width: 16rem;
+  height: 16rem;
+  margin-right: 4rem;
+  background: url("img://gui/maps/icons/tanksetup/proposals/location/tank.png") no-repeat center / contain;
+}
+
+.mfef-count {
+  flex-shrink: 0;
+  margin-right: 8rem;
+  color: rgb(201, 201, 182);
+  font-size: 14rem;
+  line-height: 16rem;
+  white-space: nowrap;
+}
+
+.mfef-names {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-right: -4rem;
+  max-height: 32rem;
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  color: rgb(140, 140, 126);
+  font-size: 13rem;
+  line-height: 16rem;
+}
+
+.mfef-name,
+.mfef-more {
+  flex-shrink: 0;
+  margin-right: 4rem;
+  white-space: nowrap;
+}
+
+.mfef-more {
+  color: rgb(201, 201, 182);
+}
