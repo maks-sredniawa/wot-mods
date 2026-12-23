@@ -81,5 +81,5 @@ def _is_aiming():
     """False in the garage, while the cursor is shown and while the player types in the chat."""
     from messenger import MessengerEntry
     player = BigWorld.player()
-    return (getattr(player, 'inputHandler', None) is not None and not player.isForcedGuiControlMode()
-            and not MessengerEntry.g_instance.gui.isFocused())
+    return (hasattr(player, 'isForcedGuiControlMode') and player.inputHandler is not None
+            and not player.isForcedGuiControlMode() and not MessengerEntry.g_instance.gui.isFocused())

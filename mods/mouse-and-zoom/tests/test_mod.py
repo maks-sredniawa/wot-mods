@@ -270,7 +270,7 @@ class BattleKeysTest(ModTest):
         self.tap('UP')
         self.game.chat.focused, self.game.player.cursor = False, True
         self.tap('UP')
-        self.game.player = object()
+        self.game.player = game_stubs.Account()
         self.tap('UP')
         self.game.battle('killcam')
         self.tap('UP')

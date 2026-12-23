@@ -242,6 +242,11 @@ class Chat(object):
         self.messages.append(text)
 
 
+class Account(object):
+    """The player in the garage, who has an input handler too."""
+    inputHandler = type('LobbyInputHandler', (), {})()
+
+
 class Avatar(object):
 
     def __init__(self, sight):
