@@ -77,6 +77,7 @@ function startDrag(row, event) {
 
 function startHold(row, direction) {
     stop();
+    trackOutside(true);
     const step = function () { change(row, row.value + direction * row.step); };
     step();
     hold = setTimeout(function repeat() {
@@ -86,13 +87,13 @@ function startHold(row, direction) {
 }
 
 function stop() {
+    if (hold || drag) trackOutside(false);
     if (hold) clearTimeout(hold);
     hold = null;
     if (!drag) return;
     const row = drag.row;
     drag = null;
     row.control.classList.remove("mfmz-control--drag");
-    trackOutside(false);
     change(row, row.value);
 }
 
