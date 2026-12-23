@@ -2,6 +2,10 @@ import { ModelObserver } from "../../libs/model.js";
 
 const MODEL_NAME = "maksforge_equipment_finder.OtherTanksView";
 const CARD = '[class*="BaseCard_content_"]';
+const INSTALLED = '[class*="BaseCard_content__installed_"]';
+const LARGE = '[class*="BaseCard_content__large_"]';
+const HUGE = '[class*="BaseCard_content__huge_"]';
+const DISABLED = '[class*="BaseCard_content__disabled_"]';
 const CARD_ID = /^(\d+)-device$/;
 const OPTIONS = '[class*="BaseCard_options_"]';
 const PRICE = '[class*="Price_base_"]';
@@ -31,13 +35,9 @@ function el(className, text) {
     return node;
 }
 
-function has(card, state) {
-    return card.className.indexOf("BaseCard_content__" + state) >= 0;
-}
-
 function namesFor(card) {
     const id = CARD_ID.exec(card.id);
-    return id && !has(card, "installed") && card.querySelector(OPTIONS) ? tanks[id[1]] : undefined;
+    return id && !card.matches(INSTALLED) && card.querySelector(OPTIONS) ? tanks[id[1]] : undefined;
 }
 
 function look(card, rem) {
@@ -45,10 +45,10 @@ function look(card, rem) {
     const options = card.querySelector(OPTIONS).getBoundingClientRect();
     const details = document.getElementById(card.id + "-bonuses");
     const kinds = [
-        ["large", has(card, "large") || has(card, "huge")],
+        ["large", card.matches(LARGE) || card.matches(HUGE)],
         ["price", !!card.querySelector(PRICE)],
         ["locked", !!card.parentNode.querySelector(WARNING)],
-        ["disabled", has(card, "disabled")],
+        ["disabled", card.matches(DISABLED)],
     ];
     return {
         className: "mfef-tanks" + kinds.map(function (kind) { return kind[1] ? " mfef-tanks--" + kind[0] : ""; }).join(""),
