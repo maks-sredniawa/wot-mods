@@ -146,6 +146,57 @@ class SensitivityTest(ModTest):
         self.assertEqual(self.game.core.applied, [])
 
 
+class LinkTest(ModTest):
+
+    def pair(self, name='arcade'):
+        return self.game.api.page[name], self.game.api.page[name + 'Bar']
+
+    def test_number_follows_the_bar_and_the_bar_follows_the_number(self):
+        self.start()
+        self.game.api.move(arcadeBar=0.5)
+        self.game.api.answer()
+        self.assertEqual(self.pair(), (0.5, 0.5))
+        self.game.api.move(arcade=0.27)
+        self.game.api.answer()
+        self.assertEqual((self.pair(), self.pair('sniper')), ((0.27, 0.27), (0.42, 0.42)))
+        self.assertEqual((self.game.core.applied, self.game.log.exceptions), ([], 0))
+
+    def test_fast_drag_ends_with_both_at_the_last_place(self):
+        self.start()
+        for step in range(36, 60):
+            self.game.api.move(sniperBar=step / 100.0)
+        self.game.api.answer()
+        self.assertEqual(self.pair('sniper'), (0.59, 0.59))
+
+    def test_going_back_to_an_earlier_value_later_still_moves_the_other(self):
+        self.start()
+        pairs = importlib.import_module('gui.mods.maksforge_mouse_and_zoom.pairs')
+        self.game.api.move(arcadeBar=0.5)
+        self.game.api.answer()
+        self.game.api.move(arcadeBar=0.6)
+        self.game.api.answer()
+        later = pairs.time.time() + 5
+        pairs.time = type('Clock', (), {'time': staticmethod(lambda: later)})
+        self.game.api.move(arcade=0.5)
+        self.game.api.answer()
+        self.assertEqual(self.pair(), (0.5, 0.5))
+
+    def test_applying_sets_the_linked_value_once(self):
+        self.start()
+        self.game.api.move(arcadeBar=0.5)
+        self.game.api.answer()
+        self.game.api.apply()
+        self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.5}])
+
+    def test_page_that_cannot_link_them_shows_only_the_number(self):
+        self.start(linked=False)
+        template = self.game.api.template
+        kinds = [control['type'] for control in template['column1'] + template['column2']]
+        self.assertEqual((kinds.count('createNumericStepper'), kinds.count('createSlider')), (5, 0))
+        self.game.api.apply(arcade=0.27)
+        self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.27}])
+
+
 class ZoomTest(ModTest):
 
     def test_game_zoom_is_untouched_until_switched_on(self):
@@ -228,7 +279,7 @@ class InstallTest(ModTest):
     def test_fini_after_the_garage_leaves_the_page_api(self):
         self.start()
         self.mod.fini()
-        self.assertEqual((self.game.api.onWindowOpened.handlers, self.game.log.exceptions), ([], 0))
+        self.assertEqual((self.game.api.onWindowOpened.handlers, self.game.api.live, self.game.log.exceptions), ([], [], 0))
 
 
 if __name__ == '__main__':

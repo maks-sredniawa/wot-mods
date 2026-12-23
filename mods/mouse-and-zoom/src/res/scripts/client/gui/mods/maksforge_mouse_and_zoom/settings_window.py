@@ -1,6 +1,6 @@
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_ERROR, LOG_NOTE
 
-from gui.mods.maksforge_mouse_and_zoom import config, sensitivity, zoom
+from gui.mods.maksforge_mouse_and_zoom import config, pairs, sensitivity, zoom
 
 LINKAGE = 'maksforge.mouse_and_zoom'
 BAR = 'Bar'
@@ -15,7 +15,7 @@ FIELDS = (
     ('freecam', 'Free camera', 3.0, 'The free camera after your tank is destroyed.'),
 )
 
-_state = {'settings': None, 'registered': False, 'pushing': False, 'on_screen': {}}
+_state = {'settings': None, 'registered': False, 'pushing': False, 'on_screen': {}, 'pairs': None}
 
 
 def install(settings):
@@ -35,9 +35,11 @@ def uninstall():
     g_playerEvents.onAccountShowGUI -= _on_garage
     sensitivity.settings_core().onSettingsApplied -= _on_game_settings
     if _state['registered']:
-        from gui.modsSettingsApi import g_modsSettingsApi
+        g_modsSettingsApi, _ = _page_api()
         g_modsSettingsApi.onWindowOpened -= _on_opened
-    _state.update(settings=None, registered=False)
+        if _state['pairs']:
+            g_modsSettingsApi.unregisterLiveSettingsChange(LINKAGE, _on_move)
+    _state.update(settings=None, registered=False, pairs=None)
 
 
 def _on_garage(*_):
@@ -67,7 +69,7 @@ def _values():
 
 
 def _push():
-    from gui.modsSettingsApi import g_modsSettingsApi
+    g_modsSettingsApi, _ = _page_api()
     _state['pushing'] = True
     try:
         g_modsSettingsApi.updateModSettings(LINKAGE, _values())
@@ -77,14 +79,20 @@ def _push():
 
 def _register():
     try:
-        from gui.modsSettingsApi import g_modsSettingsApi, templates
+        g_modsSettingsApi, templates = _page_api()
     except ImportError:
         LOG_ERROR(zoom.LOG_PREFIX, 'the mod settings page (izeberg.modssettingsapi) is not installed, only config.json works')
         return
     values = _values()
-    shown = g_modsSettingsApi.setModTemplate(LINKAGE, _template(templates, values), _on_page) or {}
+    linked = hasattr(g_modsSettingsApi, 'setControlValue') and hasattr(g_modsSettingsApi, 'registerLiveSettingsChange')
+    shown = g_modsSettingsApi.setModTemplate(LINKAGE, _template(templates, values, linked), _on_page) or {}
     _state['registered'] = True
+    LOG_NOTE(zoom.LOG_PREFIX, 'settings page ready, ' + ('bars and numbers linked' if linked else 'numbers only'))
     g_modsSettingsApi.onWindowOpened += _on_opened
+    if linked:
+        _state['pairs'] = pairs.Pairs([field[0] for field in FIELDS], _bar_of,
+                                      lambda control, value: g_modsSettingsApi.setControlValue(LINKAGE, control, value))
+        g_modsSettingsApi.registerLiveSettingsChange(LINKAGE, _on_move)
     _on_opened()
     # The API shows what it saved last time, but the game's own settings and config.json have the last word.
     if any(shown.get(name) != value for name, value in values.items()):
@@ -94,6 +102,17 @@ def _register():
 def _on_opened(*_):
     try:
         _state['on_screen'] = _values()
+        if _state['pairs']:
+            _state['pairs'].start(_state['on_screen'])
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+
+
+def _on_move(*args):
+    try:
+        values = [arg for arg in args if isinstance(arg, dict)]
+        if values and _state['pairs']:
+            _state['pairs'].on_change(values[0].get(LINKAGE, values[0]))
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
@@ -134,28 +153,40 @@ def _store_zoom(values):
         config.save(settings)
 
 
+def _page_api():
+    try:
+        from gui.aslainMenu import g_modsSettingsApi, templates
+    except ImportError:
+        from gui.modsSettingsApi import g_modsSettingsApi, templates
+    return g_modsSettingsApi, templates
+
+
+def _bar_of(name):
+    return name + BAR
+
+
 def _tooltip(header, body):
     return '{HEADER}%s{/HEADER}{BODY}%s{/BODY}' % (header, body)
 
 
-def _sensitivity(templates, values, fields):
+def _sensitivity(templates, values, fields, linked):
+    """A bar with its number below it, or only the number on a page that cannot keep the two equal."""
     controls = []
     for name, label, highest, body in fields:
-        controls.append(templates.createSlider(
-            label, name + BAR, values[name + BAR], MIN_SENSITIVITY, highest, STEP,
-            tooltip=_tooltip(label, body + " The same setting as the slider in the game's controls.")))
+        tooltip = _tooltip(label, body + " The same setting as the slider in the game's controls.")
+        if linked:
+            controls.append(templates.createSlider(
+                label, _bar_of(name), values[_bar_of(name)], MIN_SENSITIVITY, highest, STEP, tooltip=tooltip))
         controls.append(templates.createNumericStepper(
-            label + ', exact number', name, values[name], MIN_SENSITIVITY, highest, STEP, manual=True,
-            tooltip=_tooltip(label, 'Type the number instead of moving the bar. If you change both, the number counts. '
-                                    'The two match again when you open this page the next time.')))
+            'or type it' if linked else label, name, values[name], MIN_SENSITIVITY, highest, STEP, manual=True, tooltip=tooltip))
     return controls
 
 
-def _template(templates, values):
+def _template(templates, values, linked):
     return {
         'modDisplayName': 'Mouse and Zoom',
         'enabled': values['enabled'],
-        'column1': [templates.createLabel('Mouse sensitivity')] + _sensitivity(templates, values, FIELDS[:2]) + [
+        'column1': [templates.createLabel('Mouse sensitivity')] + _sensitivity(templates, values, FIELDS[:2], linked) + [
             templates.createLabel('Sniper zoom'),
             templates.createCheckbox(
                 'Use my own zoom steps', 'customZoom', values['customZoom'],
@@ -165,5 +196,5 @@ def _template(templates, values):
                 tooltip=_tooltip('Zoom steps', 'Up to %d numbers from %g to %g with commas between them, for example 2, 4, 10, 25. '
                                  'A list that cannot be read is changed back.' % (zoom.MAX_STEPS, zoom.MIN_ZOOM, zoom.MAX_ZOOM))),
         ],
-        'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:]),
+        'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:], linked),
     }

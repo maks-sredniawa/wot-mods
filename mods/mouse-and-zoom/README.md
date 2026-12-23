@@ -2,14 +2,14 @@
 
 A World of Tanks mod that lets you type your mouse sensitivity as an exact number and choose your own sniper zoom steps.
 
-- **Mouse sensitivity:** a bar to move and a number to type, in steps of 0.01, for the arcade, sniper and artillery sights, the trajectory view and the free camera. They are the same settings as the sliders in the game's controls, with the same range, so a change in one place shows in the other. If you change both the bar and the number, the number counts.
+- **Mouse sensitivity:** a bar to move and a number to type for the arcade, sniper and artillery sights, the trajectory view and the free camera, in steps of 0.01. The two are one setting and move together. It is the same setting as the slider in the game's controls, with the same range, so a change in one place shows in the other.
 - **Zoom steps:** up to 20 steps of your own, from x1 to x100, in place of the game's x2, x4, x8, x16 and x25. They work from the next battle, and all of them work whatever the game's x16 and x25 option says.
 
 The numbers are shown at two decimals. A finer value set with the game's slider stays as it is until you change that number.
 
 ## Install
 
-1. Install [Mods settings API](https://wgmods.net/) by izeberg, which draws the settings page. Most modpacks include it. Without it the zoom steps still work from the config file, but the sensitivity fields don't show.
+1. Install [Mod Menu](https://github.com/Aslain/modmenu) by Aslain, or [Mods settings API](https://wgmods.net/) by izeberg, which draw the settings page. Most modpacks include one of them. The bars need Mod Menu 2.1.06 or newer; the other page shows only the numbers. Without it the zoom steps still work from the config file, but the sensitivity fields don't show.
 2. Copy `maksforge.mouse_and_zoom_<version>.wotmod` into `World_of_Tanks/mods/<game version>/`.
 
 Don't use it together with another mod that changes the zoom steps, such as `zoomX` in PMOD: turn one of them off.

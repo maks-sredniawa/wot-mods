@@ -141,6 +141,36 @@ class SniperCamera(object):
         return self.__dynamicCfg['zoomExposure'][index]
 
 
+class LiveSettingsApi(SettingsApi):
+    """Like Aslain's menu: it reports a control while it moves, a little later, and lets a mod move another one."""
+
+    def __init__(self, saved=None):
+        super(LiveSettingsApi, self).__init__(saved)
+        self.live = []
+        self.waiting = []
+
+    def registerLiveSettingsChange(self, linkage, callback):
+        self.live.append(callback)
+
+    def unregisterLiveSettingsChange(self, linkage, callback):
+        self.live.remove(callback)
+
+    def setControlValue(self, linkage, control, value):
+        self.move(**{control: value})
+        return True
+
+    def move(self, **values):
+        self.page.update(values)
+        self.waiting.append(dict(self.page))
+        assert len(self.waiting) < 50
+
+    def answer(self):
+        while self.waiting:
+            values = self.waiting.pop(0)
+            for callback in self.live:
+                callback(self.linkage, values)
+
+
 def _control(kind):
     def create(text, varName=None, value=None, *args, **kwargs):
         control = dict(kwargs, type=kind, text=text)
@@ -153,13 +183,13 @@ def _control(kind):
 class Game(object):
     """Replaces the game modules with fresh stubs and forgets every loaded mod module."""
 
-    def __init__(self, settings_page=True, saved=None):
+    def __init__(self, settings_page=True, saved=None, linked=True):
         roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents')
         for name in [name for name in sys.modules if name.split('.')[0] in roots]:
             del sys.modules[name]
         self.log = Log()
         self.core = SettingsCore()
-        self.api = SettingsApi(saved)
+        self.api = (LiveSettingsApi if linked else SettingsApi)(saved)
         self.garage = Event()
         self.account = AccountSettings
         self.account.values = {'mouseArcadeSens': 0.35, 'mouseSniperSens': 0.4237, 'mouseStrategicSens': 0.4,
