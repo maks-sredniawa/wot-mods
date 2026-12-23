@@ -300,7 +300,7 @@ class BattleKeysTest(ModTest):
         self.assertEqual((self.game.api.shown['raiseKey'], self.game.api.shown['lowerKey']), (['UP'], ['DOWN']))
 
 
-class BattleWindowTest(ModTest):
+class MenuWindowTest(ModTest):
 
     def menu(self, sight='sniper', **game):
         self.start(**game)
@@ -326,6 +326,34 @@ class BattleWindowTest(ModTest):
                          [('arcade', 0.35, 1.5), ('sniper', 0.42, 1.5), ('strategic', 0.4, 3.0), ('trajectory', 0.35, 3.0),
                           ('freecam', 0.5, 3.0)])
         self.assertEqual([item['name'] for item in items if item['used']], ['sniper'])
+
+    def test_opens_beside_the_garage_menu_too_and_changes_the_same_settings(self):
+        self.start()
+        self.game.player = game_stubs.Account()
+        menu = self.game.garage_menu()
+        menu._populate()
+        content = json.loads(self.model().values[0])
+        self.assertEqual([sight['name'] for sight in content['sights'] if sight['used']], [])
+        self.model().onPlace({'x': 1, 'y': 1})
+        self.model().onSet({'name': 'arcade', 'value': 0.5})
+        self.model().onZoom({'on': True, 'steps': '2, 30'})
+        self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.5}])
+        self.assertEqual((self.game.api.shown['arcade'], self.game.api.shown['zoomSteps']), (0.5, '2, 30'))
+        self.assertEqual(self.scrolled(self.game.sniper()), [2, 30])
+        self.game.press('ESC')
+        self.game.clock.run(0.1)
+        self.assertEqual((self.game.windows(), menu.disposed, self.game.log.exceptions), ([], True, 0))
+
+    def test_makes_room_for_the_questions_before_leaving_the_garage(self):
+        self.start()
+        self.game.player = game_stubs.Account()
+        for leave, asked in (('logoffClick', 'log off'), ('quitClick', 'quit')):
+            menu = self.game.garage_menu()
+            menu._populate()
+            self.assertEqual(len(self.game.windows()), 1)
+            getattr(menu, leave)()
+            self.assertEqual((self.game.windows(), menu.asked), ([], asked))
+            menu._dispose()
 
     def test_steps_aside_for_the_games_settings_and_comes_back_with_new_values(self):
         menu = self.menu()

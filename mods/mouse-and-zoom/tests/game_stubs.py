@@ -431,6 +431,23 @@ class Game(object):
             def _doLeaveArena(self):
                 self.asked = True
 
+        class LobbyMenu(object):
+
+            def onWindowClose(self):
+                self._dispose()
+
+            def _populate(self):
+                pass
+
+            def _dispose(self):
+                self.disposed = True
+
+            def logoffClick(self):
+                self.asked = 'log off'
+
+            def quitClick(self):
+                self.asked = 'quit'
+
         class SettingsWindow(object):
 
             def _populate(self):
@@ -439,11 +456,14 @@ class Game(object):
             def _dispose(self):
                 pass
 
-        self.menu, self.settings_window = IngameMenu, SettingsWindow
+        self.menu, self.garage_menu, self.settings_window = IngameMenu, LobbyMenu, SettingsWindow
         self.untouched = [(owner, name, owner.__dict__[name]) for owner, name in (
             (IngameMenu, '_populate'), (IngameMenu, '_dispose'), (IngameMenu, '_doLeaveArena'),
+            (LobbyMenu, '_populate'), (LobbyMenu, '_dispose'), (LobbyMenu, 'logoffClick'), (LobbyMenu, 'quitClick'),
             (SettingsWindow, '_populate'), (SettingsWindow, '_dispose'))]
         module('gui.Scaleform.daapi.view.battle.shared.ingame_menu', IngameMenu=IngameMenu)
+        module('gui.Scaleform.daapi.view.lobby').__path__ = []
+        module('gui.Scaleform.daapi.view.lobby.LobbyMenu', LobbyMenu=LobbyMenu)
         for name in ('gui.Scaleform.daapi.view.common', 'gui.Scaleform.daapi.view.common.settings'):
             module(name).__path__ = []
         module('gui.Scaleform.daapi.view.common.settings.SettingsWindow', SettingsWindow=SettingsWindow)

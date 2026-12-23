@@ -1,4 +1,4 @@
-"""Opens a small window for sensitivity and zoom beside the game's Esc menu during a battle."""
+"""Opens a small window for sensitivity and zoom beside the game's Esc menu, in the garage and in battle."""
 import json
 
 import BigWorld
@@ -18,10 +18,9 @@ def install(settings, fields, set_zoom):
         return
     layout_id = _layout_id()
     if layout_id < 0:
-        LOG_ERROR(zoom.LOG_PREFIX, 'OpenWG Gameface is not installed, the window in battle stays off')
+        LOG_ERROR(zoom.LOG_PREFIX, 'OpenWG Gameface is not installed, the window beside the Esc menu stays off')
         return
     from gui import InputHandler
-    from gui.Scaleform.daapi.view.battle.shared.ingame_menu import IngameMenu
     from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
 
     def change_zoom(is_on, steps):
@@ -41,12 +40,27 @@ def install(settings, fields, set_zoom):
         close()
 
     InputHandler.g_instance.onKeyDown += _on_key_down
-    _replace(IngameMenu, '_populate', after=menu_opened)
-    _replace(IngameMenu, '_dispose', before=menu_closes)
-    _replace(IngameMenu, '_doLeaveArena', before=lambda _: close())
+    def attach(menu_class, leaving):
+        _replace(menu_class, '_populate', after=menu_opened)
+        _replace(menu_class, '_dispose', before=menu_closes)
+        for name in leaving:
+            _replace(menu_class, name, before=lambda _: close())
+
+    attach(_battle_menu(), ('_doLeaveArena',))
+    attach(_garage_menu(), ('logoffClick', 'quitClick'))
     # The game's Settings open over the menu, which stays open behind them.
     _replace(SettingsWindow, '_populate', before=lambda _: close())
     _replace(SettingsWindow, '_dispose', after=open_beside_menu)
+
+
+def _battle_menu():
+    from gui.Scaleform.daapi.view.battle.shared.ingame_menu import IngameMenu
+    return IngameMenu
+
+
+def _garage_menu():
+    from gui.Scaleform.daapi.view.lobby.LobbyMenu import LobbyMenu
+    return LobbyMenu
 
 
 def _on_key_down(event):
@@ -92,7 +106,7 @@ def close():
 
 
 def _open(layout_id, content, on_set, on_zoom):
-    from gui.mods.maksforge_mouse_and_zoom.battle_view import SensitivityWindow
+    from gui.mods.maksforge_mouse_and_zoom.menu_view import SensitivityWindow
     if _state['window'] is not None:
         return
     window = SensitivityWindow(layout_id, content, on_set, on_zoom, _fail)
@@ -104,7 +118,7 @@ def _open(layout_id, content, on_set, on_zoom):
 def _check(window):
     """An unfinished window could cover the game's menu without being seen."""
     if _state['window'] is window and not window.content.is_placed:
-        LOG_ERROR(zoom.LOG_PREFIX, 'the window in battle did not get ready and was closed')
+        LOG_ERROR(zoom.LOG_PREFIX, 'the window beside the Esc menu did not get ready and was closed')
         close()
 
 
@@ -129,7 +143,7 @@ def _set(fields, name, value):
     if name in highest:
         value = min(highest[name], max(battle_keys.STEP, round(float(value), 2)))
         if sensitivity.store({name: value}):
-            LOG_NOTE(zoom.LOG_PREFIX, 'set in battle: %s %.2f' % (name, value))
+            LOG_NOTE(zoom.LOG_PREFIX, 'set in the window: %s %.2f' % (name, value))
 
 
 def _safely(action, *args):
