@@ -83,6 +83,7 @@ class SettingsApi(object):
         self.onWindowOpened = Event()
         self.page = {}
         self.template = None
+        self.held = set()
 
     def setModTemplate(self, linkage, template, callback):
         assert self.callback is None
@@ -92,6 +93,12 @@ class SettingsApi(object):
                               for control in template[column] if 'varName' in control)
             self.shown['enabled'] = template['enabled']
         return self.shown
+
+    def getModSettings(self, linkage, template):
+        return self.shown
+
+    def checkKeyset(self, keys):
+        return all(key in self.held for key in keys)
 
     def updateModSettings(self, linkage, values):
         self.shown = values
@@ -108,22 +115,34 @@ class SettingsApi(object):
 
 
 class SniperCamera(object):
-    """The parts of the game's camera that deal with zoom, including its one shake value per zoom step."""
+    """The parts of the game's camera that deal with zoom, including its one shake value per zoom step.
+
+    Like the game, every camera shares one configuration that is read only once per client start."""
     increased = True
+    shared = None
 
     def __init__(self, zoom=2.0):
         self.saved_zoom = zoom
-        self._baseCfg, self._cfg = {}, {}
         self.__dynamicCfg = {}
         self._readConfigs('section')
+
+    @property
+    def _baseCfg(self):
+        return self.shared['base']
+
+    @property
+    def _cfg(self):
+        return self.shared['cfg']
 
     def _readBaseCfg(self, section):
         self._baseCfg['zooms'] = [2.0, 4.0, 8.0, 16.0, 25.0]
 
     def _readConfigs(self, section):
-        self._readBaseCfg(section)
+        if not self._baseCfg:
+            self._readBaseCfg(section)
         zooms = self._baseCfg['zooms']
-        self._cfg = {'zooms': zooms, 'zoom': min(max(self.saved_zoom, zooms[0]), zooms[-1])}
+        if not self._cfg:
+            self._cfg.update(zooms=zooms, zoom=min(max(self.saved_zoom, zooms[0]), zooms[-1]))
         self.__dynamicCfg['zoomExposure'] = [0.6, 0.5, 0.4, 0.3, 0.2]
 
     def __getZooms(self):
@@ -171,6 +190,68 @@ class LiveSettingsApi(SettingsApi):
                 callback(self.linkage, values)
 
 
+class GuiFlash(object):
+
+    def __init__(self):
+        self.components = {}
+
+    def createComponent(self, alias, kind, props):
+        self.components[alias] = dict(props)
+
+    def updateComponent(self, alias, props):
+        self.components[alias].update(props)
+
+    def deleteComponent(self, alias):
+        del self.components[alias]
+
+
+class Clock(object):
+    """BigWorld's callbacks, run by the test."""
+
+    def __init__(self):
+        self.now, self.last, self.waiting = 0.0, 0, {}
+
+    def callback(self, delay, action):
+        self.last += 1
+        self.waiting[self.last] = (self.now + delay, action)
+        return self.last
+
+    def cancel(self, number):
+        del self.waiting[number]
+
+    def run(self, seconds):
+        end = self.now + seconds
+        while self.waiting:
+            number = min(self.waiting, key=lambda number: self.waiting[number][0])
+            if self.waiting[number][0] > end:
+                break
+            self.now, action = self.waiting.pop(number)
+            action()
+        self.now = end
+
+
+class Chat(object):
+
+    def __init__(self):
+        self.focused, self.messages = False, []
+
+    def isFocused(self):
+        return self.focused
+
+    def addClientMessage(self, text):
+        self.messages.append(text)
+
+
+class Avatar(object):
+
+    def __init__(self, sight):
+        self.cursor = False
+        self.inputHandler = type('AvatarInputHandler', (), {'ctrlModeName': sight})()
+
+    def isForcedGuiControlMode(self):
+        return self.cursor
+
+
 def _control(kind):
     def create(text, varName=None, value=None, *args, **kwargs):
         control = dict(kwargs, type=kind, text=text)
@@ -183,8 +264,8 @@ def _control(kind):
 class Game(object):
     """Replaces the game modules with fresh stubs and forgets every loaded mod module."""
 
-    def __init__(self, settings_page=True, saved=None, linked=True):
-        roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents')
+    def __init__(self, settings_page=True, saved=None, linked=True, gui_flash=True):
+        roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents', 'messenger', 'BigWorld')
         for name in [name for name in sys.modules if name.split('.')[0] in roots]:
             del sys.modules[name]
         self.log = Log()
@@ -202,6 +283,7 @@ class Game(object):
         sys.modules['gui.mods'].__path__ = [MODS_DIR]
         self.sniper = type('SniperCamera', (object,), dict((name, value) for name, value in SniperCamera.__dict__.items()
                                                             if name not in ('__dict__', '__weakref__')))
+        self.sniper.shared = {'base': {}, 'cfg': {}}
         module('AvatarInputHandler.DynamicCameras.SniperCamera', SniperCamera=self.sniper)
         module('account_helpers.AccountSettings', AccountSettings=AccountSettings)
         module('account_helpers.settings_core.settings_constants', CONTROLS=type('CONTROLS', (), {
@@ -212,5 +294,27 @@ class Game(object):
         module('helpers', dependency=type('dependency', (), {'instance': staticmethod(lambda _: self.core)}))
         if settings_page:
             templates = type('templates', (), dict((name, staticmethod(_control(name))) for name in (
-                'createLabel', 'createCheckbox', 'createInput', 'createNumericStepper', 'createSlider')))
+                'createLabel', 'createCheckbox', 'createInput', 'createNumericStepper', 'createSlider', 'createHotkey')))
             module('gui.modsSettingsApi', g_modsSettingsApi=self.api, templates=templates)
+        self.clock, self.chat, self.player = Clock(), Chat(), None
+        self.keys = type('InputHandler', (), {'onKeyDown': Event()})()
+        self.flash = GuiFlash()
+        module('BigWorld', player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
+        sys.modules['gui'].InputHandler = module('gui.InputHandler', g_instance=self.keys)
+        module('messenger').__path__ = []
+        sys.modules['messenger'].MessengerEntry = module(
+            'messenger.MessengerEntry', g_instance=type('Entry', (), {'gui': self.chat})())
+        if gui_flash:
+            module('gui.mods.gambiter', g_guiFlash=self.flash).__path__ = []
+            module('gui.mods.gambiter.flash', COMPONENT_ALIGN=type('Align', (), {'CENTER': 'center'}),
+                   COMPONENT_TYPE=type('Type', (), {'LABEL': 'Label'}))
+
+    def battle(self, sight='sniper'):
+        self.player = Avatar(sight)
+
+    def press(self, key):
+        self.api.held.add(key)
+        self.keys.onKeyDown(key)
+
+    def release(self, key):
+        self.api.held.discard(key)

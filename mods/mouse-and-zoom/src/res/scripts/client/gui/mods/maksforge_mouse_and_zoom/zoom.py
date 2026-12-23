@@ -43,43 +43,36 @@ def install(settings):
     def wanted():
         return checked(settings['zoom_steps']) if settings['enabled'] and settings['custom_zoom'] else None
 
-    read_base, read_all, get_zooms = [SniperCamera.__dict__[name] for name in (
-        '_readBaseCfg', '_readConfigs', '_SniperCamera__getZooms')]
+    read_configs, get_zooms = SniperCamera.__dict__['_readConfigs'], SniperCamera.__dict__['_SniperCamera__getZooms']
 
-    def read_base_cfg(camera, section):
-        read_base(camera, section)
-        camera._maksforgeGameZooms = None
+    def read_then_replace(camera, section):
+        read_configs(camera, section)
         try:
-            steps = wanted()
-            if steps:
-                camera._maksforgeGameZooms = camera._baseCfg['zooms']
-                camera._baseCfg['zooms'] = steps
-        except Exception:
-            LOG_CURRENT_EXCEPTION()
-
-    def read_configs(camera, section):
-        read_all(camera, section)
-        try:
-            game_zooms = getattr(camera, '_maksforgeGameZooms', None)
-            if game_zooms:
-                steps = camera._baseCfg['zooms']
-                camera._cfg['zoom'] = min(steps, key=lambda step: abs(step - camera._cfg['zoom']))
-                shake = camera._SniperCamera__dynamicCfg
-                shake['zoomExposure'] = exposures(steps, game_zooms, shake['zoomExposure'])
-                LOG_NOTE(LOG_PREFIX, 'zoom steps: ' + written(steps))
+            _replace(camera, wanted())
         except Exception:
             LOG_CURRENT_EXCEPTION()
 
     def get_all_zooms(camera):
-        if getattr(camera, '_maksforgeGameZooms', None):
-            return camera._cfg['zooms']
-        return get_zooms(camera)
+        zooms = camera._cfg['zooms']
+        return get_zooms(camera) if zooms == _original.get('zooms', zooms) else zooms
 
-    _original.update(camera=SniperCamera, methods={
-        '_readBaseCfg': read_base, '_readConfigs': read_all, '_SniperCamera__getZooms': get_zooms})
-    SniperCamera._readBaseCfg = read_base_cfg
-    SniperCamera._readConfigs = read_configs
+    _original.update(camera=SniperCamera, methods={'_readConfigs': read_configs, '_SniperCamera__getZooms': get_zooms})
+    SniperCamera._readConfigs = read_then_replace
     SniperCamera._SniperCamera__getZooms = get_all_zooms
+
+
+def _replace(camera, own_steps):
+    """All sniper cameras share one configuration, which the game reads once per client start."""
+    config = camera._cfg
+    game_zooms = _original.setdefault('zooms', list(camera._baseCfg['zooms']))
+    steps = own_steps or game_zooms
+    if config['zooms'] != steps:
+        camera._baseCfg['zooms'] = config['zooms'] = list(steps)
+        config['zoom'] = min(steps, key=lambda step: abs(step - config['zoom']))
+        LOG_NOTE(LOG_PREFIX, 'zoom steps: ' + written(steps))
+    if steps != game_zooms:
+        shake = camera._SniperCamera__dynamicCfg
+        shake['zoomExposure'] = exposures(steps, game_zooms, shake['zoomExposure'])
 
 
 def uninstall():

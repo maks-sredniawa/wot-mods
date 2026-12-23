@@ -47,6 +47,7 @@ class ModTest(unittest.TestCase):
             return json.load(f)
 
     def scrolled(self, camera):
+        camera._cfg['zoom'] = camera._cfg['zooms'][0]
         steps = [camera._cfg['zoom']]
         while camera.scroll() != steps[-1]:
             steps.append(camera._cfg['zoom'])
@@ -197,6 +198,102 @@ class LinkTest(ModTest):
         self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.27}])
 
 
+class BattleKeysTest(ModTest):
+
+    def fight(self, sight='sniper', **game):
+        self.start(**game)
+        self.game.api.apply(raiseKey=['UP'], lowerKey=['DOWN'])
+        self.game.battle(sight)
+
+    def tap(self, key):
+        self.game.press(key)
+        self.game.release(key)
+        self.game.clock.run(0.5)
+
+    def value(self, name='mouseSniperSens'):
+        return self.game.account.values[name]
+
+    def text(self):
+        label = self.game.flash.components.get('maksforgeMouseAndZoom', {'visible': False})
+        return label['text'] if label['visible'] else None
+
+    def test_a_tap_changes_the_sight_in_use_by_one_hundredth(self):
+        for sight, name, before in (('sniper', 'mouseSniperSens', 0.42), ('dualgun', 'mouseSniperSens', 0.42),
+                                    ('arcade', 'mouseArcadeSens', 0.35), ('arty', 'mouseAssistAimSens', 0.35)):
+            self.fight(sight)
+            self.tap('UP')
+            self.assertEqual(self.value(name), round(before + 0.01, 2))
+            self.tap('DOWN')
+            self.tap('DOWN')
+            self.assertEqual(self.value(name), round(before - 0.01, 2))
+            self.assertEqual((len(self.game.core.applied), self.game.log.exceptions), (3, 0))
+            self.mod.fini()
+
+    def test_holding_goes_on_until_release_and_stops_at_the_end(self):
+        self.fight()
+        self.game.press('UP')
+        self.game.clock.run(1.2)
+        held = self.value()
+        self.assertTrue(0.48 < held < 0.58)
+        self.game.release('UP')
+        self.game.clock.run(2)
+        self.assertEqual(self.value(), held)
+        self.game.press('UP')
+        self.game.clock.run(20)
+        self.assertEqual(self.value(), 1.5)
+
+    def test_other_keys_during_a_hold_do_not_add_steps(self):
+        self.fight()
+        self.game.press('UP')
+        self.game.press('W')
+        self.game.press('A')
+        self.assertEqual(self.value(), 0.43)
+
+    def test_the_number_is_shown_for_a_moment(self):
+        self.fight()
+        self.tap('UP')
+        self.assertIn('Sniper sight 0.43', self.text())
+        self.game.clock.run(2)
+        self.assertIsNone(self.text())
+
+    def test_without_guiflash_the_number_goes_to_the_chat(self):
+        self.fight(gui_flash=False)
+        self.tap('UP')
+        self.assertEqual(self.game.chat.messages, ['Sniper sight 0.43'])
+
+    def test_nothing_happens_without_a_key_in_the_chat_with_the_cursor_or_in_the_garage(self):
+        self.start()
+        self.game.battle()
+        self.tap('UP')
+        self.game.api.apply(raiseKey=['UP'])
+        self.game.chat.focused = True
+        self.tap('UP')
+        self.game.chat.focused, self.game.player.cursor = False, True
+        self.tap('UP')
+        self.game.player = object()
+        self.tap('UP')
+        self.game.battle('killcam')
+        self.tap('UP')
+        self.assertEqual((self.game.core.applied, self.game.log.exceptions), ([], 0))
+
+    def test_switched_off_mod_leaves_the_keys_alone(self):
+        self.fight()
+        self.game.api.apply(enabled=False)
+        self.tap('UP')
+        self.assertEqual(self.game.core.applied, [])
+
+    def test_chosen_keys_survive_a_restart_and_a_change_of_value(self):
+        self.fight()
+        self.tap('UP')
+        saved = self.game.api.shown
+        self.mod.fini()
+        self.start(saved=saved)
+        self.game.battle()
+        self.tap('UP')
+        self.assertEqual(self.value(), 0.43)
+        self.assertEqual((self.game.api.shown['raiseKey'], self.game.api.shown['lowerKey']), (['UP'], ['DOWN']))
+
+
 class ZoomTest(ModTest):
 
     def test_game_zoom_is_untouched_until_switched_on(self):
@@ -210,9 +307,31 @@ class ZoomTest(ModTest):
         self.assertEqual(self.scrolled(self.game.sniper()), [2.5, 10, 25, 100])
         self.assertEqual(self.config()['zoom_steps'], [2.5, 10, 25, 100])
 
+    def test_steps_switched_on_after_the_game_read_its_own_work_in_the_next_battle(self):
+        self.start()
+        self.game.sniper()
+        self.game.api.apply(customZoom=True, zoomSteps='2, 4, 16, 25, 50')
+        self.assertEqual(self.scrolled(self.game.sniper()), [2, 4, 16, 25, 50])
+        self.game.api.apply(zoomSteps='3, 60')
+        self.assertEqual(self.scrolled(self.game.sniper()), [3, 60])
+        self.game.api.apply(customZoom=False)
+        camera = self.game.sniper()
+        self.assertEqual(camera._cfg['zoom'], 25)
+        self.assertEqual(camera.shake(), 0.2)
+        self.assertEqual(self.scrolled(camera), GAME_ZOOMS)
+
+    def test_every_later_camera_has_a_shake_value_for_each_step(self):
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 4, 8, 16, 25, 40, 60]})
+        self.game.sniper()
+        camera = self.game.sniper()
+        while camera.scroll() != 60:
+            camera.shake()
+        self.assertEqual(camera.shake(), 0.2)
+
     def test_every_step_has_a_shake_value_even_past_the_games_five(self):
         self.start({'custom_zoom': True, 'zoom_steps': [1, 2, 3, 4, 8, 16, 25, 50, 100]})
-        camera = self.game.sniper(1)
+        camera = self.game.sniper()
+        camera._cfg['zoom'] = 1
         values = [camera.shake()]
         while camera.scroll() != 100:
             values.append(camera.shake())
@@ -272,7 +391,7 @@ class InstallTest(ModTest):
         self.mod.init()
         self.assertEqual(dict(self.game.sniper.__dict__), patched)
         self.mod.fini()
-        for name in ('_readBaseCfg', '_readConfigs', '_SniperCamera__getZooms'):
+        for name in ('_readConfigs', '_SniperCamera__getZooms'):
             self.assertIs(self.game.sniper.__dict__[name], game_stubs.SniperCamera.__dict__[name])
         self.assertEqual((self.game.garage.handlers, self.game.core.onSettingsApplied.handlers), ([], []))
 
@@ -280,6 +399,7 @@ class InstallTest(ModTest):
         self.start()
         self.mod.fini()
         self.assertEqual((self.game.api.onWindowOpened.handlers, self.game.api.live, self.game.log.exceptions), ([], [], 0))
+        self.assertEqual((self.game.keys.onKeyDown.handlers, self.game.clock.waiting), ([], {}))
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_ERROR, LOG_NOTE
 
-from gui.mods.maksforge_mouse_and_zoom import config, pairs, sensitivity, zoom
+from gui.mods.maksforge_mouse_and_zoom import battle_keys, battle_text, config, pairs, sensitivity, zoom
 
 LINKAGE = 'maksforge.mouse_and_zoom'
 BAR = 'Bar'
@@ -15,7 +15,10 @@ FIELDS = (
     ('freecam', 'Free camera', 3.0, 'The free camera after your tank is destroyed.'),
 )
 
-_state = {'settings': None, 'registered': False, 'pushing': False, 'on_screen': {}, 'pairs': None}
+KEYS = {1: 'raiseKey', -1: 'lowerKey'}
+
+_state = {'settings': None, 'registered': False, 'pushing': False, 'on_screen': {}, 'pairs': None, 'template': None,
+          'keys': {'raiseKey': [], 'lowerKey': []}, 'battle_keys': None}
 
 
 def install(settings):
@@ -34,12 +37,15 @@ def uninstall():
         return
     g_playerEvents.onAccountShowGUI -= _on_garage
     sensitivity.settings_core().onSettingsApplied -= _on_game_settings
+    if _state['battle_keys']:
+        _state['battle_keys'].uninstall()
+        battle_text.uninstall()
     if _state['registered']:
         g_modsSettingsApi, _ = _page_api()
         g_modsSettingsApi.onWindowOpened -= _on_opened
         if _state['pairs']:
             g_modsSettingsApi.unregisterLiveSettingsChange(LINKAGE, _on_move)
-    _state.update(settings=None, registered=False, pairs=None)
+    _state.update(settings=None, registered=False, pairs=None, template=None, battle_keys=None)
 
 
 def _on_garage(*_):
@@ -64,12 +70,14 @@ def _values():
     settings = _state['settings']
     numbers = sensitivity.current()
     bars = dict((name + BAR, value) for name, value in numbers.items())
+    bars.update(_state['keys'])
     return dict(numbers, enabled=bool(settings['enabled']), customZoom=bool(settings['custom_zoom']),
                 zoomSteps=zoom.written(zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']), **bars)
 
 
 def _push():
     g_modsSettingsApi, _ = _page_api()
+    _read_keys(g_modsSettingsApi.getModSettings(LINKAGE, _state['template']))
     _state['pushing'] = True
     try:
         g_modsSettingsApi.updateModSettings(LINKAGE, _values())
@@ -85,10 +93,17 @@ def _register():
         return
     values = _values()
     linked = hasattr(g_modsSettingsApi, 'setControlValue') and hasattr(g_modsSettingsApi, 'registerLiveSettingsChange')
-    shown = g_modsSettingsApi.setModTemplate(LINKAGE, _template(templates, values, linked), _on_page) or {}
+    _state['template'] = _template(templates, values, linked)
+    shown = g_modsSettingsApi.setModTemplate(LINKAGE, _state['template'], _on_page) or {}
+    _read_keys(shown)
+    values.update(_state['keys'])
     _state['registered'] = True
     LOG_NOTE(zoom.LOG_PREFIX, 'settings page ready, ' + ('bars and numbers linked' if linked else 'numbers only'))
     g_modsSettingsApi.onWindowOpened += _on_opened
+    _state['battle_keys'] = battle_keys.BattleKeys(
+        _battle_key, g_modsSettingsApi.checkKeyset, dict((name, (label, highest)) for name, label, highest, _ in FIELDS),
+        battle_text.show)
+    _state['battle_keys'].install()
     if linked:
         _state['pairs'] = pairs.Pairs([field[0] for field in FIELDS], _bar_of,
                                       lambda control, value: g_modsSettingsApi.setControlValue(LINKAGE, control, value))
@@ -97,6 +112,19 @@ def _register():
     # The API shows what it saved last time, but the game's own settings and config.json have the last word.
     if any(shown.get(name) != value for name, value in values.items()):
         _push()
+
+
+def _read_keys(values):
+    """The page keeps the chosen keys itself, and may save one without calling back."""
+    _state['keys'].update((name, values[name]) for name in KEYS.values() if values and values.get(name) is not None)
+
+
+def _battle_key(direction):
+    if not _state['settings']['enabled']:
+        return []
+    g_modsSettingsApi, _ = _page_api()
+    _read_keys(g_modsSettingsApi.getModSettings(LINKAGE, _state['template']))
+    return _state['keys'][KEYS[direction]]
 
 
 def _on_opened(*_):
@@ -196,5 +224,9 @@ def _template(templates, values, linked):
                 tooltip=_tooltip('Zoom steps', 'Up to %d numbers from %g to %g with commas between them, for example 2, 4, 10, 25. '
                                  'A list that cannot be read is changed back.' % (zoom.MAX_STEPS, zoom.MIN_ZOOM, zoom.MAX_ZOOM))),
         ],
-        'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:], linked),
+        'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:], linked) + [
+            templates.createLabel('Keys in battle')] + [
+            templates.createHotkey(label, name, values[name], tooltip=_tooltip(label, 'Changes the sight you are using by 0.01. '
+                                                                               'Hold the key to go on. Off until you choose a key.'))
+            for label, name in (('Raise sensitivity', KEYS[1]), ('Lower sensitivity', KEYS[-1]))],
     }
