@@ -70,7 +70,7 @@ class SensitivityTest(ModTest):
     def test_every_view_has_a_bar_and_a_typed_number_with_the_games_range(self):
         self.start()
         numbers, bars = self.controls('createNumericStepper'), self.controls('createSlider')
-        ranges = {'arcade': 1.5, 'sniper': 1.5, 'strategic': 3.0, 'trajectory': 3.0, 'freecam': 3.0}
+        ranges = {'arcade': 1.5, 'sniper': 1.5, 'strategic': 10.0, 'trajectory': 10.0, 'freecam': 3.0}
         self.assertEqual(dict((name, control['args']) for name, control in numbers.items()),
                          dict((name, (0.01, 10.0, 0.01)) for name in ranges))
         self.assertEqual(dict((name, control['args']) for name, control in bars.items()),
@@ -166,16 +166,16 @@ class LinkTest(ModTest):
 
     def test_number_past_the_end_of_the_bar_is_not_pulled_back(self):
         self.start()
-        self.game.api.move(strategic=4.5)
+        self.game.api.move(freecam=4.5)
         self.game.api.answer()
-        self.assertEqual(self.pair('strategic'), (4.5, 3.0))
+        self.assertEqual(self.pair('freecam'), (4.5, 3.0))
         self.game.api.apply()
-        self.assertEqual(self.game.core.applied, [{'mouseStrategicSens': 4.5}])
+        self.assertEqual(self.game.core.applied, [{'mouseDeathFreecamSens': 4.5}])
         self.game.api.open()
         self.game.api.move(sniperBar=0.5)
         self.game.api.answer()
         self.game.api.apply()
-        self.assertEqual((self.game.core.applied[1:], self.pair('strategic')), ([{'mouseSniperSens': 0.5}], (4.5, 3.0)))
+        self.assertEqual((self.game.core.applied[1:], self.pair('freecam')), ([{'mouseSniperSens': 0.5}], (4.5, 3.0)))
 
     def test_fast_drag_ends_with_both_at_the_last_place(self):
         self.start()
@@ -338,7 +338,7 @@ class MenuWindowTest(ModTest):
         self.menu('dualgun')
         items = json.loads(self.model().values[0])['sights']
         self.assertEqual([(item['name'], item['value'], item['highest']) for item in items],
-                         [('arcade', 0.35, 1.5), ('sniper', 0.42, 1.5), ('strategic', 0.4, 3.0), ('trajectory', 0.35, 3.0),
+                         [('arcade', 0.35, 1.5), ('sniper', 0.42, 1.5), ('strategic', 0.4, 10.0), ('trajectory', 0.35, 10.0),
                           ('freecam', 0.5, 3.0)])
         self.assertEqual([item['name'] for item in items if item['used']], ['sniper'])
 

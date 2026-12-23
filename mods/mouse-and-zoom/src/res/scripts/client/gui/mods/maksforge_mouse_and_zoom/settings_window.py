@@ -6,12 +6,12 @@ LINKAGE = 'maksforge.mouse_and_zoom'
 BAR = 'Bar'
 STEP = 0.01
 MIN_SENSITIVITY = 0.01
-# The bars end where the game's own sliders do. A typed number may go on to sensitivity.HIGHEST.
+# Artillery's bars go past the game's own, which end at 3; the others end with the game's. A typed number may always go on.
 FIELDS = (
     ('arcade', 'Arcade sight', 1.5, 'The normal view from behind the tank.'),
     ('sniper', 'Sniper sight', 1.5, 'The zoomed-in view through the gun sight.'),
-    ('strategic', 'Artillery sight', 3.0, "Artillery's view from above."),
-    ('trajectory', 'Trajectory view', 3.0, "Artillery's view along the shell's path."),
+    ('strategic', 'Artillery sight', sensitivity.HIGHEST, "Artillery's view from above."),
+    ('trajectory', 'Trajectory view', sensitivity.HIGHEST, "Artillery's view along the shell's path."),
     ('freecam', 'Free camera', 3.0, 'The free camera after your tank is destroyed.'),
 )
 
