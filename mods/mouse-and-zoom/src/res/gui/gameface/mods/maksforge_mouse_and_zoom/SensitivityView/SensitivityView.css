@@ -509,3 +509,15 @@ body {
   opacity: 0.35;
   pointer-events: none;
 }
+
+.mfmz-tile--too-high .mfmz-tile-text {
+  color: #edcb9e;
+}
+
+.mfmz-limit {
+  padding: 8rem 16rem 2rem;
+  font-size: 14rem;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: #b2afab;
+}

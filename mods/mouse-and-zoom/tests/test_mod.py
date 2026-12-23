@@ -498,6 +498,37 @@ class ZoomTest(ModTest):
         self.mod.fini()
         self.assertIs(self.game.view.__dict__['clampFov'], game_stubs.FovExtended.__dict__['clampFov'])
 
+    def look(self, step, shown=None):
+        view = self.game.view.clampFov(1.05 / step)
+        game_stubs.FovExtended.projection.fov = view if shown is None else shown
+        self.game.clock.run(0.3)
+
+    def test_an_engine_limit_is_learned_and_steps_above_it_become_the_real_one(self):
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 50, 90, 100]})
+        self.game.battle()
+        sight = type('Sight', (), {})()
+        sight.camera = self.game.sniper()
+        self.game.player.inputHandler.ctrls = {'sniper': sight}
+        self.look(50)
+        self.look(100)
+        self.assertEqual(self.config().get('narrowest_view', 0.005), 0.005)
+        self.game.view.clampFov(0.0111)
+        self.look(90, shown=0.0131)
+        self.assertEqual((self.config()['narrowest_view'], self.scrolled(sight.camera)), (0.0131, [2, 50, 80]))
+        self.assertEqual(self.config()['zoom_steps'], [2, 50, 90, 100])
+        self.game.menu()._populate()
+        shown = json.loads(self.game.windows()[0].content.getViewModel().values[0])['zoom']
+        self.assertEqual((shown['highest'], shown['view'], shown['steps'], shown['top']), (80, 95, [2, 50, 90, 100], 100))
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_leaving_the_sight_at_once_teaches_nothing(self):
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 80, 100]})
+        self.game.view.clampFov(1.05 / 100)
+        self.look(80)
+        self.game.view.clampFov(1.05 / 90)
+        self.look(1)
+        self.assertEqual(self.config().get('narrowest_view', 0.005), 0.005)
+
     def test_every_later_camera_has_a_shake_value_for_each_step(self):
         self.start({'custom_zoom': True, 'zoom_steps': [2, 4, 8, 16, 25, 40, 60]})
         self.game.sniper()
@@ -550,7 +581,7 @@ class InstallTest(ModTest):
 
     def test_first_start_writes_default_config(self):
         self.start()
-        self.assertEqual(self.config(), {'enabled': True, 'custom_zoom': False, 'zoom_steps': GAME_ZOOMS})
+        self.assertEqual(self.config(), {'enabled': True, 'custom_zoom': False, 'zoom_steps': GAME_ZOOMS, 'narrowest_view': 0.005})
 
     def test_nothing_is_read_before_the_garage(self):
         self.start(garage=False)

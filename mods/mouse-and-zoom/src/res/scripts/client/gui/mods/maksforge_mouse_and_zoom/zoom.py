@@ -5,12 +5,13 @@ import re
 import BigWorld
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_NOTE
 
+from gui.mods.maksforge_mouse_and_zoom import config
+
 LOG_PREFIX = '[maksforge.mouse_and_zoom]'
 MIN_ZOOM = 1.0
 MAX_ZOOM = 100.0
 MAX_STEPS = 20
 GAME_NARROWEST_VIEW = 0.017
-NARROWEST_VIEW = 0.005
 
 _original = {}
 
@@ -44,7 +45,8 @@ def install(settings):
     from AvatarInputHandler.DynamicCameras.SniperCamera import SniperCamera
 
     def wanted():
-        return checked(settings['zoom_steps']) if settings['enabled'] and settings['custom_zoom'] else None
+        steps = checked(settings['zoom_steps']) if settings['enabled'] and settings['custom_zoom'] else None
+        return steps and sorted(set(min(step, highest(settings)) for step in steps))
 
     read_configs, get_zooms = SniperCamera.__dict__['_readConfigs'], SniperCamera.__dict__['_SniperCamera__getZooms']
 
@@ -59,7 +61,7 @@ def install(settings):
         zooms = camera._cfg['zooms']
         return get_zooms(camera) if zooms == _original.get('zooms', zooms) else zooms
 
-    _widen_limit(wanted)
+    _widen_limit(settings, wanted)
     _original.update(camera=SniperCamera, wanted=wanted, methods={'_readConfigs': read_configs, '_SniperCamera__getZooms': get_zooms})
     SniperCamera._readConfigs = read_then_replace
     SniperCamera._SniperCamera__getZooms = get_all_zooms
@@ -82,24 +84,53 @@ def _replace(camera, own_steps):
         shake['zoomExposure'] = list(game_shake)
 
 
-def _widen_limit(wanted):
+def highest(settings):
+    """The highest zoom that still magnifies: the player's field of view divided by the narrowest view there is."""
+    from AvatarInputHandler.cameras import FovExtended
+    return max(MIN_ZOOM, min(MAX_ZOOM, math.floor(FovExtended.instance().actualDefaultVerticalFov / settings['narrowest_view'])))
+
+
+def field_of_view():
+    from AvatarInputHandler.cameras import FovExtended
+    return int(round(FovExtended.instance().horizontalFov))
+
+
+def _widen_limit(settings, wanted):
     """The game never narrows its view below 0.017 radians, which is about x60, so a higher step would not magnify more."""
     from AvatarInputHandler.cameras import FovExtended
     game_limit = FovExtended.__dict__['clampFov']
-    checked_views = set()
+    asked = {'now': None, 'checked': set()}
+
+    def check(view):
+        if asked['now'] != view:
+            return
+        shown = BigWorld.projection().fov
+        asked['checked'].add(view)
+        LOG_NOTE(LOG_PREFIX, 'narrow view: asked %.5f, the game shows %.5f' % (view, shown))
+        if view * 1.02 < shown <= GAME_NARROWEST_VIEW * 1.02:
+            settings['narrowest_view'] = round(shown, 5)
+            config.save(settings)
+            apply_now()
 
     def clamp(view):
         if view >= GAME_NARROWEST_VIEW or not wanted():
+            asked['now'] = None
             return game_limit.__get__(None, FovExtended)(view)
-        view = max(NARROWEST_VIEW, view)
-        if view not in checked_views:
-            checked_views.add(view)
-            BigWorld.callback(0.2, lambda: LOG_NOTE(LOG_PREFIX, 'narrow view: asked %.4f, the game shows %.4f' % (
-                view, BigWorld.projection().fov)))
+        view = max(settings['narrowest_view'], view)
+        asked['now'] = view
+        if view not in asked['checked']:
+            BigWorld.callback(0.2, lambda: _safely(check, view))
         return view
 
     FovExtended.clampFov = staticmethod(clamp)
     _original['limit'] = (FovExtended, game_limit)
+
+
+def _safely(action, *args):
+    try:
+        action(*args)
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
 
 
 def apply_now():

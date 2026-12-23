@@ -116,6 +116,8 @@ class SettingsApi(object):
 
 class FovExtended(object):
     projection = type('Projection', (), {'fov': 1.0})()
+    actualDefaultVerticalFov = 1.05
+    horizontalFov = 95
 
     @staticmethod
     def clampFov(fov):
@@ -394,7 +396,9 @@ class Game(object):
         self.keys = type('InputHandler', (), {'onKeyDown': Event()})()
         self.flash = GuiFlash()
         module('Keys', KEY_ESCAPE='ESC')
-        self.view = type('FovExtended', (object,), {'clampFov': FovExtended.__dict__['clampFov']})
+        self.view = type('FovExtended', (object,), {
+            'clampFov': FovExtended.__dict__['clampFov'], 'actualDefaultVerticalFov': 1.05, 'horizontalFov': 95.0,
+            'instance': classmethod(lambda owner: owner())})
         module('AvatarInputHandler.cameras', FovExtended=self.view)
         module('BigWorld', projection=lambda: FovExtended.projection, player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
         sys.modules['gui'].InputHandler = module('gui.InputHandler', g_instance=self.keys)

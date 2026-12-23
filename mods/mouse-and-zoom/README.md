@@ -25,6 +25,9 @@ Open the mod settings in the garage and choose *Mouse and Zoom*. The zoom is als
 | `enabled` | `true` | `false` gives the game's own zoom steps back. The sensitivities stay, because they are the game's settings |
 | `custom_zoom` | `false` | Uses your own zoom steps |
 | `zoom_steps` | `[2, 4, 8, 16, 25]` | Your steps |
+| `narrowest_view` | `0.005` | The narrowest view the game can show, in radians. The mod raises it when it sees that the game stops earlier |
+
+The highest real zoom is your field of view divided by the narrowest view, up to x100. The window beside the Esc menu shows it, and a step above it works as the highest real one.
 
 ## Build
 

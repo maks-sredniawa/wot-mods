@@ -164,7 +164,9 @@ function drawZoom() {
     zoom.tiles.textContent = "";
     zoom.steps.forEach(function (step) {
         const tile = el("mfmz-tile", zoom.tiles);
-        el("mfmz-tile-text", tile, "x" + step);
+        const tooHigh = step > zoom.highest;
+        el("mfmz-tile-text", tile, "x" + step + (tooHigh ? " = x" + zoom.highest : ""));
+        tile.classList.toggle("mfmz-tile--too-high", tooHigh);
         if (zoom.steps.length < 2) return;
         const remove = el("mfmz-tile-remove", tile);
         el("mfmz-cross mfmz-cross--a", remove);
@@ -189,7 +191,7 @@ function addStep() {
 }
 
 function buildZoom(box, content) {
-    zoom = { on: content.on, steps: content.steps, most: content.most };
+    zoom = { on: content.on, steps: content.steps, most: content.most, highest: content.highest };
     zoom.section = el("mfmz-zoom", box);
     const toggle = el("mfmz-toggle", zoom.section);
     const check = el("mfmz-check", toggle);
@@ -202,10 +204,12 @@ function buildZoom(box, content) {
     });
     zoom.body = el("mfmz-zoom-body", zoom.section);
     zoom.tiles = el("mfmz-tiles", zoom.body);
-    zoom.row = addRow(zoom.body, { label: "New step", value: 30, lowest: content.lowest, highest: content.highest, step: 1, parts: 10 });
+    zoom.row = addRow(zoom.body, { label: "New step", value: Math.min(30, content.highest), lowest: content.lowest, highest: content.highest, step: 1, parts: 10 });
     zoom.row.input.maxLength = 5;
     zoom.add = el("mfmz-add", zoom.row.node, "Add");
     zoom.add.addEventListener("click", addStep);
+    el("mfmz-limit", zoom.body, "Your field of view (" + content.view + ") allows a real zoom of up to x" + content.highest
+        + (content.highest < content.top ? ". A wider field of view in the game's settings allows more." : "."));
 }
 
 function build(content) {

@@ -11,6 +11,7 @@ DEFAULTS = {
     'enabled': True,
     'custom_zoom': False,
     'zoom_steps': [2, 4, 8, 16, 25],
+    'narrowest_view': 0.005,
 }
 
 

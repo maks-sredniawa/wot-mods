@@ -237,7 +237,8 @@ def _template(templates, values, linked):
             templates.createInput(
                 'Zoom steps', 'zoomSteps', values['zoomSteps'], width=200,
                 tooltip=_tooltip('Zoom steps', 'Up to %d numbers from %g to %g with commas between them, for example 2, 4, 10, 25. '
-                                 'A list that cannot be read is changed back.' % (zoom.MAX_STEPS, zoom.MIN_ZOOM, zoom.MAX_ZOOM))),
+                                 'A list that cannot be read is changed back. How high the zoom can really go depends on '
+                                 'your field of view: press Esc and look in the Mouse and Zoom window.' % (zoom.MAX_STEPS, zoom.MIN_ZOOM, zoom.MAX_ZOOM))),
         ],
         'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:], linked) + [
             templates.createLabel('Keys in battle (optional)')] + [
