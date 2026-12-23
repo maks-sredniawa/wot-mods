@@ -217,7 +217,9 @@ function drawZoom() {
             removeStep(step, byKeyboard);
         });
     });
-    enable(zoom.add, "mfmz-add--disabled", zoom.on && zoom.steps.length < zoom.most);
+    const full = zoom.steps.length >= zoom.most;
+    zoom.add.classList.toggle("mfmz-add--disabled", full);
+    zoom.add.setAttribute("aria-disabled", String(full || !zoom.on));
     later(place);
 }
 
@@ -313,6 +315,19 @@ function place() {
     log("info", "panel " + placed + " of " + screen.width + "x" + screen.height);
 }
 
+// Gameface doesn't move the focus with Tab by itself.
+function moveFocus(event) {
+    if (event.keyCode !== 9) return;
+    event.preventDefault();
+    const stops = Array.prototype.filter.call(document.querySelectorAll("input, [tabindex]"), function (node) {
+        return node.getAttribute("tabindex") !== "-1";
+    });
+    const now = stops.indexOf(document.activeElement);
+    const next = event.shiftKey ? (now <= 0 ? stops.length : now) - 1 : (now + 1) % stops.length;
+    stops[next].focus();
+    log("info", "Tab moved the keyboard");
+}
+
 let clicked = false;
 
 function start() {
@@ -321,6 +336,7 @@ function start() {
         build(JSON.parse(window.model.content));
         document.addEventListener("mousemove", dragTo);
         document.addEventListener("mouseup", stop);
+        document.addEventListener("keydown", moveFocus);
         engine.on("mousemove", dragTo);
         engine.on("mouseup", stop);
         document.addEventListener("mousedown", function () {
