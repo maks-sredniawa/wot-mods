@@ -7,6 +7,7 @@ from debug_utils import LOG_CURRENT_EXCEPTION, LOG_ERROR, LOG_NOTE
 
 from gui.mods.maksforge_mouse_and_zoom import battle_keys, config, sensitivity, zoom
 
+READY_SECONDS = 2.0
 LAYOUT_PATH = ('mods', 'maksforge_mouse_and_zoom', 'views', 'SensitivityView')
 
 _state = {'window': None, 'menu': None, 'originals': []}
@@ -94,9 +95,22 @@ def _open(layout_id, content, on_set, on_zoom):
     from gui.mods.maksforge_mouse_and_zoom.battle_view import SensitivityWindow
     if _state['window'] is not None:
         return
-    window = SensitivityWindow(layout_id, content, on_set, on_zoom)
+    window = SensitivityWindow(layout_id, content, on_set, on_zoom, _fail)
     _state['window'] = window
     window.load()
+    BigWorld.callback(READY_SECONDS, lambda: _safely(_check, window))
+
+
+def _check(window):
+    """An unfinished window could cover the game's menu without being seen."""
+    if _state['window'] is window and not window.content.is_placed:
+        LOG_ERROR(zoom.LOG_PREFIX, 'the window in battle did not get ready and was closed')
+        close()
+
+
+def _fail():
+    # The page is still inside its own call, so the window goes in the next frame.
+    BigWorld.callback(0.0, lambda: _safely(close))
 
 
 def _content(settings, fields):

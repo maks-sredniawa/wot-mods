@@ -1,8 +1,12 @@
+const EDGE = 16;
+const RIGHT_OF_CENTRE = 190;
 const HOLD_MS = 400;
 const REPEAT_MS = 80;
 const DRAG_SEND_MS = 100;
+const DOM_WAIT_MS = 300;
 
 let zoom = null;
+let placed = "";
 let drag = null;
 let hold = null;
 
@@ -172,6 +176,7 @@ function drawZoom() {
         });
     });
     zoom.add.classList.toggle("mfmz-add--disabled", zoom.steps.length >= zoom.most);
+    later(place);
 }
 
 function addStep() {
@@ -224,29 +229,40 @@ function build(content) {
     drawZoom();
 }
 
-function isOnPanel(point) {
-    const at = document.querySelector(".mfmz-window").getBoundingClientRect();
-    return point.x >= at.left && point.x <= at.right && point.y >= at.top && point.y <= at.bottom;
+function later(action) {
+    requestAnimationFrame(function () { requestAnimationFrame(action); });
 }
 
-function letOtherClicksThrough() {
-    viewEnv.setHitTestEnabled(true);
-    engine.on("self.onHitTest", function (point, answer) {
-        if (!drag && !isOnPanel(point)) answer.value = false;
+// Without a size of its own the page is empty for Gameface, which then draws nothing of it.
+function resize(width, height) {
+    [document.documentElement, document.body].forEach(function (node) {
+        node.style.width = width + "px";
+        node.style.height = height + "px";
     });
+    viewEnv.resizeViewPx(width, height);
 }
 
-function logPlace() {
-    const at = document.querySelector(".mfmz-window").getBoundingClientRect();
-    log("info", "panel at " + [at.left, at.top, at.width, at.height].map(Math.round).join(" ")
-        + " of " + window.innerWidth + "x" + window.innerHeight);
+function place() {
+    const panel = document.querySelector(".mfmz-window").getBoundingClientRect();
+    const edge = viewEnv.remToPx(EDGE);
+    const width = Math.ceil(panel.width + 2 * edge);
+    const height = Math.ceil(panel.height + 2 * edge);
+    if (panel.height < 1 || width + "x" + height === placed) return;
+    placed = width + "x" + height;
+    resize(width, height);
+    const screen = viewEnv.getClientSizePx();
+    send("onPlace", {
+        x: Math.round(screen.width / 2 + viewEnv.remToPx(RIGHT_OF_CENTRE) - edge),
+        y: Math.round((screen.height - height) / 2),
+    });
+    log("info", "panel " + placed + " of " + screen.width + "x" + screen.height);
 }
 
 let clicked = false;
 
-engine.whenReady.then(function () {
+function start() {
     try {
-        letOtherClicksThrough();
+        resize(viewEnv.remToPx(480), viewEnv.remToPx(800));
         build(JSON.parse(window.model.content));
         document.addEventListener("mousemove", dragTo);
         document.addEventListener("mouseup", stop);
@@ -256,8 +272,13 @@ engine.whenReady.then(function () {
             if (!clicked) log("info", "the panel takes clicks");
             clicked = true;
         });
-        setTimeout(logPlace, 500);
     } catch (e) {
         log("error", "the window failed: " + e);
     }
+}
+
+const domBuilt = window.isDomBuilt ? Promise.resolve() : new Promise(function (resolve) {
+    engine.on("self.onDomBuilt", resolve);
+    setTimeout(resolve, DOM_WAIT_MS);
 });
+Promise.all([engine.whenReady, domBuilt]).then(start);

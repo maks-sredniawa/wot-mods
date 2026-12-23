@@ -307,6 +307,9 @@ class WindowImpl(object):
     def show(self, focus):
         self.focus = focus
 
+    def move(self, x, y):
+        self.place = (x, y)
+
 
 class Resource(object):
 

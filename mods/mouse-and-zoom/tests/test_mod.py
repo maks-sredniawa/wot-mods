@@ -315,7 +315,7 @@ class BattleWindowTest(ModTest):
     def test_opens_with_the_menu_and_closes_with_it(self):
         menu = self.menu()
         window, = self.game.windows()
-        self.assertEqual((window.flags, window.layer, window.focus, menu.populated), (1025, 11, False, True))
+        self.assertEqual((window.flags, window.layer, window.focus, menu.populated), (1, 11, False, True))
         menu._dispose()
         self.assertEqual((self.game.windows(), menu.disposed, self.game.log.exceptions), ([], True, 0))
 
@@ -381,20 +381,40 @@ class BattleWindowTest(ModTest):
         self.assertFalse(hasattr(menu, 'disposed'))
         self.game.clock.run(0.1)
         self.assertEqual((menu.disposed, self.game.windows(), self.game.log.exceptions), (True, [], 0))
+        del menu.disposed
         self.game.press('ESC')
-        self.assertEqual(self.game.clock.waiting, {})
+        self.game.clock.run(3)
+        self.assertEqual((hasattr(menu, 'disposed'), self.game.log.errors), (False, []))
 
     def test_escape_is_left_to_the_games_settings_and_to_a_menu_that_closed_itself(self):
         menu = self.menu()
         self.game.settings_window()._populate()
         self.game.press('ESC')
-        self.assertEqual(self.game.clock.waiting, {})
+        self.game.clock.run(0.1)
+        self.assertFalse(hasattr(menu, 'disposed'))
         self.game.settings_window()._dispose()
         self.game.press('ESC')
         menu.onWindowClose()
         del menu.disposed
         self.game.clock.run(0.1)
         self.assertFalse(hasattr(menu, 'disposed'))
+
+    def test_page_places_the_window_and_it_stays(self):
+        self.menu()
+        self.model().onPlace({'x': 1454.0, 'y': 443.0})
+        self.game.clock.run(5)
+        self.assertEqual([window.place for window in self.game.windows()], [(1454, 443)])
+
+    def test_window_that_never_gets_ready_is_removed(self):
+        self.menu()
+        self.game.clock.run(3)
+        self.assertEqual((self.game.windows(), len(self.game.log.errors)), ([], 1))
+
+    def test_window_whose_page_fails_is_removed_at_once(self):
+        self.menu()
+        self.model().onJsLog({'level': 'error', 'msg': 'the window failed'})
+        self.game.clock.run(0.1)
+        self.assertEqual((self.game.windows(), self.game.log.exceptions), ([], 0))
 
     def test_stays_away_when_switched_off_or_without_gameface(self):
         self.menu(config={'enabled': False})
