@@ -307,12 +307,6 @@ class WindowImpl(object):
         self.place = (x, y)
 
 
-class IngameMenuMeta(object):
-
-    def as_setVisibilityS(self, value):
-        self.visible = value
-
-
 class Resource(object):
 
     def __init__(self, path, layouts):
@@ -407,7 +401,7 @@ class Game(object):
                WindowFlags=type('W', (), {'WINDOW': 1}), WindowLayer=type('L', (), {'TOP_WINDOW': 10}))
         WindowImpl.opened = []
 
-        class IngameMenu(IngameMenuMeta):
+        class IngameMenu(object):
 
             def getParentWindow(self):
                 return 'menu window'
@@ -418,9 +412,25 @@ class Game(object):
             def _dispose(self):
                 self.disposed = True
 
-        self.menu = IngameMenu
-        self.menu_methods = dict(IngameMenu.__dict__)
+            def _doLeaveArena(self):
+                self.asked = True
+
+        class SettingsWindow(object):
+
+            def _populate(self):
+                pass
+
+            def _dispose(self):
+                pass
+
+        self.menu, self.settings_window = IngameMenu, SettingsWindow
+        self.untouched = [(owner, name, owner.__dict__[name]) for owner, name in (
+            (IngameMenu, '_populate'), (IngameMenu, '_dispose'), (IngameMenu, '_doLeaveArena'),
+            (SettingsWindow, '_populate'), (SettingsWindow, '_dispose'))]
         module('gui.Scaleform.daapi.view.battle.shared.ingame_menu', IngameMenu=IngameMenu)
+        for name in ('gui.Scaleform.daapi.view.common', 'gui.Scaleform.daapi.view.common.settings'):
+            module(name).__path__ = []
+        module('gui.Scaleform.daapi.view.common.settings.SettingsWindow', SettingsWindow=SettingsWindow)
 
     def windows(self):
         return WindowImpl.opened

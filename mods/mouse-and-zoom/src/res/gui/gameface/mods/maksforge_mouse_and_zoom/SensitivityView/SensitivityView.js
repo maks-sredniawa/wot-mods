@@ -224,7 +224,7 @@ function build(content) {
     el("mfmz-divider", box);
     buildZoom(box, content.zoom);
     el("mfmz-divider", box);
-    el("mfmz-note", box, "Sensitivity is the same setting as in the game's options. Changes apply at once.");
+    el("mfmz-note", box, "Same sensitivity as in the game's options. Changes apply at once.");
     el("mfmz-window-border", box);
     drawZoom();
 }

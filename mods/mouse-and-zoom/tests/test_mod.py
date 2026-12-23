@@ -323,12 +323,21 @@ class BattleWindowTest(ModTest):
 
     def test_steps_aside_for_the_games_settings_and_comes_back_with_new_values(self):
         menu = self.menu()
-        menu.as_setVisibilityS(False)
+        options = self.game.settings_window()
+        options._populate()
         self.assertEqual(self.game.windows(), [])
         self.game.core.applySettings({'mouseSniperSens': 0.9})
-        menu.as_setVisibilityS(True)
+        options._dispose()
         self.assertEqual(json.loads(self.model().values[0])['sights'][1]['value'], 0.9)
-        self.assertTrue(menu.visible)
+        menu._doLeaveArena()
+        self.assertEqual((self.game.windows(), menu.asked), ([], True))
+
+    def test_the_games_settings_in_the_garage_open_nothing(self):
+        self.start()
+        options = self.game.settings_window()
+        options._populate()
+        options._dispose()
+        self.assertEqual((self.game.windows(), self.game.log.exceptions), ([], 0))
 
     def test_change_sets_the_game_and_reaches_the_garage_page(self):
         self.menu()
@@ -377,8 +386,8 @@ class BattleWindowTest(ModTest):
         self.menu()
         self.mod.fini()
         self.assertEqual(self.game.windows(), [])
-        for name in ('_populate', '_dispose', 'as_setVisibilityS'):
-            self.assertIs(self.game.menu.__dict__.get(name), self.game.menu_methods.get(name))
+        for owner, name, original in self.game.untouched:
+            self.assertIs(owner.__dict__[name], original)
 
 
 class ZoomTest(ModTest):

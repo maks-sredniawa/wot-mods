@@ -8,7 +8,7 @@ from gui.mods.maksforge_mouse_and_zoom import battle_keys, config, sensitivity, 
 
 LAYOUT_PATH = ('mods', 'maksforge_mouse_and_zoom', 'views', 'SensitivityView')
 
-_state = {'window': None, 'originals': {}}
+_state = {'window': None, 'menu': None, 'originals': []}
 
 
 def install(settings, fields, set_zoom):
@@ -19,47 +19,53 @@ def install(settings, fields, set_zoom):
         LOG_ERROR(zoom.LOG_PREFIX, 'OpenWG Gameface is not installed, the window in battle stays off')
         return
     from gui.Scaleform.daapi.view.battle.shared.ingame_menu import IngameMenu
+    from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
 
     def change_zoom(is_on, steps):
         set_zoom(is_on, steps)
         zoom.apply_now()
 
-    def open_beside(menu):
-        if settings['enabled']:
-            _open(layout_id, _content(settings, fields), menu.getParentWindow(),
+    def open_beside_menu(*_):
+        if _state['menu'] is not None and settings['enabled']:
+            _open(layout_id, _content(settings, fields), _state['menu'].getParentWindow(),
                   lambda name, value: _set(fields, name, value), change_zoom)
 
-    def after(name, action):
-        original = getattr(IngameMenu, name)
-        _state['originals'][name] = IngameMenu.__dict__.get(name)
+    def menu_opened(menu):
+        _state['menu'] = menu
+        open_beside_menu()
 
-        def replaced(menu, *args):
-            result = original(menu, *args)
-            _safely(action, menu, *args)
-            return result
-        setattr(IngameMenu, name, replaced)
+    def menu_closes(_):
+        _state['menu'] = None
+        close()
 
-    after('_populate', open_beside)
-    after('as_setVisibilityS', lambda menu, visible: open_beside(menu) if visible else close())
-    dispose = IngameMenu.__dict__['_dispose']
-    _state['originals']['_dispose'] = dispose
+    _replace(IngameMenu, '_populate', after=menu_opened)
+    _replace(IngameMenu, '_dispose', before=menu_closes)
+    _replace(IngameMenu, '_doLeaveArena', before=lambda _: close())
+    # The game's Settings open over the menu, which stays open behind them.
+    _replace(SettingsWindow, '_populate', before=lambda _: close())
+    _replace(SettingsWindow, '_dispose', after=open_beside_menu)
 
-    def close_first(menu):
-        _safely(close)
-        dispose(menu)
-    IngameMenu._dispose = close_first
+
+def _replace(owner, name, before=None, after=None):
+    original = owner.__dict__[name]
+
+    def replaced(view, *args, **kwargs):
+        if before:
+            _safely(before, view)
+        result = original(view, *args, **kwargs)
+        if after:
+            _safely(after, view)
+        return result
+
+    _state['originals'].append((owner, name, original))
+    setattr(owner, name, replaced)
 
 
 def uninstall():
     close()
-    if _state['originals']:
-        from gui.Scaleform.daapi.view.battle.shared.ingame_menu import IngameMenu
-        for name, original in _state['originals'].items():
-            if original is None:
-                delattr(IngameMenu, name)
-            else:
-                setattr(IngameMenu, name, original)
-        _state['originals'] = {}
+    for owner, name, original in _state['originals']:
+        setattr(owner, name, original)
+    _state.update(originals=[], menu=None)
 
 
 def close():
