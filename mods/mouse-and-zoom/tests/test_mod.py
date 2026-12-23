@@ -217,6 +217,12 @@ class BattleKeysTest(ModTest):
         label = self.game.flash.components.get('maksforgeMouseAndZoom', {'visible': False})
         return label['text'] if label['visible'] else None
 
+    def test_key_boxes_sit_under_their_names(self):
+        self.start()
+        boxes = [control for control in self.game.api.template['column2'] if control['type'] == 'createHotkey']
+        self.assertEqual([(box['varName'], box['value'], box['float']) for box in boxes],
+                         [('raiseKey', [], 'below'), ('lowerKey', [], 'below')])
+
     def test_a_tap_changes_the_sight_in_use_by_one_hundredth(self):
         for sight, name, before in (('sniper', 'mouseSniperSens', 0.42), ('dualgun', 'mouseSniperSens', 0.42),
                                     ('arcade', 'mouseArcadeSens', 0.35), ('arty', 'mouseAssistAimSens', 0.35)):
@@ -309,7 +315,7 @@ class BattleWindowTest(ModTest):
     def test_opens_with_the_menu_and_closes_with_it(self):
         menu = self.menu()
         window, = self.game.windows()
-        self.assertEqual((window.parent, window.layer, menu.populated), ('menu window', 10, True))
+        self.assertEqual((window.flags, window.layer, window.focus, menu.populated), (1025, 11, False, True))
         menu._dispose()
         self.assertEqual((self.game.windows(), menu.disposed, self.game.log.exceptions), ([], True, 0))
 
@@ -369,10 +375,26 @@ class BattleWindowTest(ModTest):
         self.model().onZoom({'on': False, 'steps': '2, 4, 8, 16, 25, 60'})
         self.assertEqual((self.scrolled(camera), camera.shake(), self.game.log.exceptions), (GAME_ZOOMS, 0.2, 0))
 
-    def test_page_places_the_window(self):
-        self.menu()
-        self.model().onPlace({'x': 1454.0, 'y': 543.0})
-        self.assertEqual(self.game.windows()[0].place, (1454, 543))
+    def test_escape_closes_the_menu_only_after_the_game_has_seen_the_key(self):
+        menu = self.menu()
+        self.game.press('ESC')
+        self.assertFalse(hasattr(menu, 'disposed'))
+        self.game.clock.run(0.1)
+        self.assertEqual((menu.disposed, self.game.windows(), self.game.log.exceptions), (True, [], 0))
+        self.game.press('ESC')
+        self.assertEqual(self.game.clock.waiting, {})
+
+    def test_escape_is_left_to_the_games_settings_and_to_a_menu_that_closed_itself(self):
+        menu = self.menu()
+        self.game.settings_window()._populate()
+        self.game.press('ESC')
+        self.assertEqual(self.game.clock.waiting, {})
+        self.game.settings_window()._dispose()
+        self.game.press('ESC')
+        menu.onWindowClose()
+        del menu.disposed
+        self.game.clock.run(0.1)
+        self.assertFalse(hasattr(menu, 'disposed'))
 
     def test_stays_away_when_switched_off_or_without_gameface(self):
         self.menu(config={'enabled': False})

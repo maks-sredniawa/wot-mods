@@ -1,12 +1,8 @@
-const WIDTH = 480;
-const EDGE = 16;
-const RIGHT_OF_CENTRE = 190;
 const HOLD_MS = 400;
 const REPEAT_MS = 80;
 const DRAG_SEND_MS = 100;
 
 let zoom = null;
-let placed = 0;
 let drag = null;
 let hold = null;
 
@@ -176,7 +172,6 @@ function drawZoom() {
         });
     });
     zoom.add.classList.toggle("mfmz-add--disabled", zoom.steps.length >= zoom.most);
-    placeLater();
 }
 
 function addStep() {
@@ -229,41 +224,36 @@ function build(content) {
     drawZoom();
 }
 
-// Gameface lays out new elements only in a later frame, so the height is known a moment after a change.
-function placeLater() {
-    setTimeout(place, 60);
+function isOnPanel(point) {
+    const at = document.querySelector(".mfmz-window").getBoundingClientRect();
+    return point.x >= at.left && point.x <= at.right && point.y >= at.top && point.y <= at.bottom;
 }
 
-function place() {
-    const height = Math.ceil(document.querySelector(".mfmz-window").getBoundingClientRect().height / viewEnv.remToPx(1)) + 2 * EDGE;
-    if (height === placed || height <= 2 * EDGE) return;
-    placed = height;
-    viewEnv.resizeViewRem(WIDTH, height);
-    const screen = viewEnv.getClientSizePx();
-    send("onPlace", {
-        x: Math.round(screen.width / 2 + viewEnv.remToPx(RIGHT_OF_CENTRE - EDGE)),
-        y: Math.round((screen.height - viewEnv.remToPx(height)) / 2),
+function letOtherClicksThrough() {
+    viewEnv.setHitTestEnabled(true);
+    engine.on("self.onHitTest", function (point, answer) {
+        if (!drag && !isOnPanel(point)) answer.value = false;
     });
 }
 
 function logPlace() {
-    const at = viewEnv.getViewGlobalPositionRem();
-    const screen = viewEnv.getClientSizePx();
-    log("info", "window at " + [viewEnv.remToPx(at.x), viewEnv.remToPx(at.y)].map(Math.round).join(" ")
-        + " of " + screen.width + "x" + screen.height);
+    const at = document.querySelector(".mfmz-window").getBoundingClientRect();
+    log("info", "panel at " + [at.left, at.top, at.width, at.height].map(Math.round).join(" ")
+        + " of " + window.innerWidth + "x" + window.innerHeight);
 }
 
 let clicked = false;
 
 engine.whenReady.then(function () {
     try {
+        letOtherClicksThrough();
         build(JSON.parse(window.model.content));
         document.addEventListener("mousemove", dragTo);
         document.addEventListener("mouseup", stop);
         engine.on("mousemove", dragTo);
         engine.on("mouseup", stop);
         document.addEventListener("mousedown", function () {
-            if (!clicked) log("info", "the window takes clicks");
+            if (!clicked) log("info", "the panel takes clicks");
             clicked = true;
         });
         setTimeout(logPlace, 500);

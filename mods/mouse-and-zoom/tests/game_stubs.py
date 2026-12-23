@@ -291,20 +291,21 @@ class ViewImpl(object):
 class WindowImpl(object):
     opened = []
 
-    def __init__(self, flags, content, parent, layer):
-        self.flags, self.content, self.parent, self.layer, self.place = flags, content, parent, layer, None
+    def __init__(self, flags, content, layer):
+        self.flags, self.content, self.layer, self.focus = flags, content, layer, None
         content.window = self
 
     def load(self):
         for event, handler in self.content._getEvents():
             event += handler
         WindowImpl.opened.append(self)
+        self._onReady()
 
     def destroy(self):
         WindowImpl.opened.remove(self)
 
-    def move(self, x, y):
-        self.place = (x, y)
+    def show(self, focus):
+        self.focus = focus
 
 
 class Resource(object):
@@ -347,7 +348,7 @@ class Game(object):
     """Replaces the game modules with fresh stubs and forgets every loaded mod module."""
 
     def __init__(self, settings_page=True, saved=None, linked=True, gui_flash=True, gameface=True):
-        roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents', 'messenger', 'BigWorld', 'frameworks')
+        roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents', 'messenger', 'BigWorld', 'Keys', 'frameworks')
         for name in [name for name in sys.modules if name.split('.')[0] in roots]:
             del sys.modules[name]
         self.log = Log()
@@ -381,6 +382,7 @@ class Game(object):
         self.clock, self.chat, self.player = Clock(), Chat(), None
         self.keys = type('InputHandler', (), {'onKeyDown': Event()})()
         self.flash = GuiFlash()
+        module('Keys', KEY_ESCAPE='ESC')
         module('BigWorld', player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
         sys.modules['gui'].InputHandler = module('gui.InputHandler', g_instance=self.keys)
         module('messenger').__path__ = []
@@ -398,13 +400,14 @@ class Game(object):
         module('gui.impl.gen', R=type('R', (), {'mods': Resource(path[:1], {path: 77} if gameface else {})})())
         module('gui.impl.pub', ViewImpl=ViewImpl, WindowImpl=WindowImpl)
         module('frameworks.wulf', ViewModel=ViewModel, ViewSettings=ViewSettings, ViewFlags=type('F', (), {'VIEW': 1}),
-               WindowFlags=type('W', (), {'WINDOW': 1}), WindowLayer=type('L', (), {'TOP_WINDOW': 10}))
+               WindowFlags=type('W', (), {'WINDOW': 1, 'WINDOW_FULLSCREEN': 1024}),
+               WindowLayer=type('L', (), {'OVERLAY': 11}))
         WindowImpl.opened = []
 
         class IngameMenu(object):
 
-            def getParentWindow(self):
-                return 'menu window'
+            def onWindowClose(self):
+                self._dispose()
 
             def _populate(self):
                 self.populated = True
@@ -440,7 +443,7 @@ class Game(object):
 
     def press(self, key):
         self.api.held.add(key)
-        self.keys.onKeyDown(key)
+        self.keys.onKeyDown(type('KeyEvent', (), {'key': key})())
 
     def release(self, key):
         self.api.held.discard(key)

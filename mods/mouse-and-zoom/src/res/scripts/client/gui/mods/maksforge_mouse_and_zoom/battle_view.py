@@ -6,9 +6,9 @@ from gui.mods.maksforge_mouse_and_zoom.zoom import LOG_PREFIX
 
 
 class SensitivityModel(ViewModel):
-    __slots__ = ('onSet', 'onZoom', 'onPlace', 'onJsLog')
+    __slots__ = ('onSet', 'onZoom', 'onJsLog')
 
-    def __init__(self, properties=1, commands=4):
+    def __init__(self, properties=1, commands=3):
         super(SensitivityModel, self).__init__(properties=properties, commands=commands)
 
     def setContent(self, value):
@@ -19,7 +19,6 @@ class SensitivityModel(ViewModel):
         self._addStringProperty('content', '{}')
         self.onSet = self._addCommand('onSet')
         self.onZoom = self._addCommand('onZoom')
-        self.onPlace = self._addCommand('onPlace')
         self.onJsLog = self._addCommand('onJsLog')
 
 
@@ -36,8 +35,7 @@ class SensitivityView(ViewImpl):
 
     def _getEvents(self):
         model = self.getViewModel()
-        return ((model.onSet, self.__onSet), (model.onZoom, self.__onZoom), (model.onPlace, self.__onPlace),
-                (model.onJsLog, self.__onJsLog))
+        return ((model.onSet, self.__onSet), (model.onZoom, self.__onZoom), (model.onJsLog, self.__onJsLog))
 
     def __onSet(self, args=None):
         try:
@@ -51,12 +49,6 @@ class SensitivityView(ViewImpl):
         except Exception:
             LOG_CURRENT_EXCEPTION()
 
-    def __onPlace(self, args=None):
-        try:
-            self.getParentWindow().move(int(args['x']), int(args['y']))
-        except Exception:
-            LOG_CURRENT_EXCEPTION()
-
     def __onJsLog(self, args=None):
         args = args or {}
         write = LOG_ERROR if args.get('level') == 'error' else LOG_NOTE
@@ -65,7 +57,10 @@ class SensitivityView(ViewImpl):
 
 class SensitivityWindow(WindowImpl):
 
-    def __init__(self, layout_id, content, on_set, on_zoom, parent):
+    def __init__(self, layout_id, content, on_set, on_zoom):
         super(SensitivityWindow, self).__init__(
-            WindowFlags.WINDOW, content=SensitivityView(layout_id, content, on_set, on_zoom), parent=parent,
-            layer=WindowLayer.TOP_WINDOW)
+            WindowFlags.WINDOW | WindowFlags.WINDOW_FULLSCREEN, layer=WindowLayer.OVERLAY,
+            content=SensitivityView(layout_id, content, on_set, on_zoom))
+
+    def _onReady(self):
+        self.show(False)

@@ -217,6 +217,14 @@ def _sensitivity(templates, values, fields, linked):
     return controls
 
 
+def _key(templates, label, name, keys):
+    control = templates.createHotkey(label, name, keys, tooltip=_tooltip(
+        label, 'Changes the sight you are using by 0.01. Hold the key to go on. Off until you choose a key: click the box, '
+               'then press the key.'))
+    control['float'] = 'below'
+    return control
+
+
 def _template(templates, values, linked):
     return {
         'modDisplayName': 'Mouse and Zoom',
@@ -232,8 +240,7 @@ def _template(templates, values, linked):
                                  'A list that cannot be read is changed back.' % (zoom.MAX_STEPS, zoom.MIN_ZOOM, zoom.MAX_ZOOM))),
         ],
         'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:], linked) + [
-            templates.createLabel('Keys in battle')] + [
-            templates.createHotkey(label, name, values[name], tooltip=_tooltip(label, 'Changes the sight you are using by 0.01. '
-                                                                               'Hold the key to go on. Off until you choose a key.'))
-            for label, name in (('Raise sensitivity', KEYS[1]), ('Lower sensitivity', KEYS[-1]))],
+            templates.createLabel('Keys in battle (optional)')] + [
+            _key(templates, label, name, values[name]) for label, name in (
+                ('Raise sensitivity', KEYS[1]), ('Lower sensitivity', KEYS[-1]))],
     }

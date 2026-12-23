@@ -2,6 +2,7 @@
 import json
 
 import BigWorld
+import Keys
 from debug_utils import LOG_CURRENT_EXCEPTION, LOG_ERROR, LOG_NOTE
 
 from gui.mods.maksforge_mouse_and_zoom import battle_keys, config, sensitivity, zoom
@@ -18,6 +19,7 @@ def install(settings, fields, set_zoom):
     if layout_id < 0:
         LOG_ERROR(zoom.LOG_PREFIX, 'OpenWG Gameface is not installed, the window in battle stays off')
         return
+    from gui import InputHandler
     from gui.Scaleform.daapi.view.battle.shared.ingame_menu import IngameMenu
     from gui.Scaleform.daapi.view.common.settings.SettingsWindow import SettingsWindow
 
@@ -27,8 +29,7 @@ def install(settings, fields, set_zoom):
 
     def open_beside_menu(*_):
         if _state['menu'] is not None and settings['enabled']:
-            _open(layout_id, _content(settings, fields), _state['menu'].getParentWindow(),
-                  lambda name, value: _set(fields, name, value), change_zoom)
+            _open(layout_id, _content(settings, fields), lambda name, value: _set(fields, name, value), change_zoom)
 
     def menu_opened(menu):
         _state['menu'] = menu
@@ -38,12 +39,24 @@ def install(settings, fields, set_zoom):
         _state['menu'] = None
         close()
 
+    InputHandler.g_instance.onKeyDown += _on_key_down
     _replace(IngameMenu, '_populate', after=menu_opened)
     _replace(IngameMenu, '_dispose', before=menu_closes)
     _replace(IngameMenu, '_doLeaveArena', before=lambda _: close())
     # The game's Settings open over the menu, which stays open behind them.
     _replace(SettingsWindow, '_populate', before=lambda _: close())
     _replace(SettingsWindow, '_dispose', after=open_beside_menu)
+
+
+def _on_key_down(event):
+    if event.key == Keys.KEY_ESCAPE and _state['window'] is not None:
+        # The game handles this key press after this call, and would open the menu again if it were closed already.
+        BigWorld.callback(0.0, _close_menu)
+
+
+def _close_menu():
+    if _state['window'] is not None and _state['menu'] is not None:
+        _safely(_state['menu'].onWindowClose)
 
 
 def _replace(owner, name, before=None, after=None):
@@ -63,6 +76,9 @@ def _replace(owner, name, before=None, after=None):
 
 def uninstall():
     close()
+    if _state['originals']:
+        from gui import InputHandler
+        InputHandler.g_instance.onKeyDown -= _on_key_down
     for owner, name, original in _state['originals']:
         setattr(owner, name, original)
     _state.update(originals=[], menu=None)
@@ -74,11 +90,11 @@ def close():
         window.destroy()
 
 
-def _open(layout_id, content, parent, on_set, on_zoom):
+def _open(layout_id, content, on_set, on_zoom):
     from gui.mods.maksforge_mouse_and_zoom.battle_view import SensitivityWindow
     if _state['window'] is not None:
         return
-    window = SensitivityWindow(layout_id, content, on_set, on_zoom, parent)
+    window = SensitivityWindow(layout_id, content, on_set, on_zoom)
     _state['window'] = window
     window.load()
 
