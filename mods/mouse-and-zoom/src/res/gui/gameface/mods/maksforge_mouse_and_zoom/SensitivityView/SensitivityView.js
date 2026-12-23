@@ -1,0 +1,273 @@
+const WIDTH = 480;
+const EDGE = 16;
+const RIGHT_OF_CENTRE = 190;
+const HOLD_MS = 400;
+const REPEAT_MS = 80;
+const DRAG_SEND_MS = 100;
+
+let zoom = null;
+let placed = 0;
+let drag = null;
+let hold = null;
+
+function send(command, args) {
+    if (window.model && typeof window.model[command] === "function") window.model[command](args);
+}
+
+function log(level, msg) {
+    try { send("onJsLog", { level: level, msg: String(msg) }); } catch (e) {}
+}
+
+function el(className, parent, text, tag) {
+    const node = document.createElement(tag || "div");
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    parent.appendChild(node);
+    return node;
+}
+
+function rounded(row, value) {
+    return Math.round(value * row.parts) / row.parts;
+}
+
+function draw(row) {
+    const share = (row.value - row.lowest) / (row.highest - row.lowest) * 100 + "%";
+    row.fill.style.width = share;
+    row.thumb.style.left = share;
+    row.input.value = row.name ? row.value.toFixed(2) : String(row.value);
+    row.minus.classList.toggle("mfmz-step--disabled", row.value <= row.lowest);
+    row.plus.classList.toggle("mfmz-step--disabled", row.value >= row.highest);
+}
+
+function change(row, value, quiet) {
+    const next = rounded(row, Math.min(row.highest, Math.max(row.lowest, value)));
+    if (next !== row.value) {
+        row.value = next;
+        row.unsent = true;
+    }
+    draw(row);
+    if (row.unsent && !quiet) {
+        row.unsent = false;
+        if (row.name) send("onSet", { name: row.name, value: row.value });
+    }
+}
+
+function dragTo(event) {
+    if (!drag || typeof event.clientX !== "number") return;
+    const rail = drag.row.rail.getBoundingClientRect();
+    const share = Math.min(1, Math.max(0, (event.clientX - rail.left - drag.row.thumb.getBoundingClientRect().width / 2) / rail.width));
+    const now = Date.now();
+    const quiet = now - drag.sentAt < DRAG_SEND_MS;
+    if (!quiet) drag.sentAt = now;
+    const value = drag.row.lowest + share * (drag.row.highest - drag.row.lowest);
+    change(drag.row, drag.row.name ? value : Math.round(value), quiet);
+}
+
+function trackOutside(on) {
+    if (typeof viewEnv.setTrackMouseOnStage === "function") viewEnv.setTrackMouseOnStage(on);
+}
+
+function startDrag(row, event) {
+    stop();
+    drag = { row: row, sentAt: 0 };
+    row.control.classList.add("mfmz-control--drag");
+    trackOutside(true);
+    dragTo(event);
+}
+
+function startHold(row, direction) {
+    stop();
+    const step = function () { change(row, row.value + direction * row.step); };
+    step();
+    hold = setTimeout(function repeat() {
+        step();
+        hold = setTimeout(repeat, REPEAT_MS);
+    }, HOLD_MS);
+}
+
+function stop() {
+    if (hold) clearTimeout(hold);
+    hold = null;
+    if (!drag) return;
+    const row = drag.row;
+    drag = null;
+    row.control.classList.remove("mfmz-control--drag");
+    trackOutside(false);
+    change(row, row.value);
+}
+
+function typed(row) {
+    const value = parseFloat(row.input.value.replace(",", "."));
+    change(row, isFinite(value) ? value : row.value);
+}
+
+function key(row, parent, direction, name) {
+    const node = el("mfmz-step mfmz-step--" + name, parent);
+    el("mfmz-step-off", node);
+    el("mfmz-step-h", node);
+    if (direction > 0) el("mfmz-step-v", node);
+    node.addEventListener("mousedown", function (event) {
+        event.preventDefault();
+        row.input.blur();
+        startHold(row, direction);
+    });
+    return node;
+}
+
+function addRow(parent, item) {
+    const node = el("mfmz-row" + (item.used ? " mfmz-row--last-used" : ""), parent);
+    el("mfmz-mark", node);
+    el("mfmz-label", node, item.label);
+    const row = { name: item.name, value: item.value, lowest: item.lowest, highest: item.highest, step: item.step,
+        parts: item.parts, unsent: false };
+    row.control = el("mfmz-control", node);
+    const bar = el("mfmz-bar", row.control);
+    el("mfmz-track", bar);
+    row.rail = el("mfmz-rail", bar);
+    row.fill = el("mfmz-fill", row.rail);
+    row.thumb = el("mfmz-thumb", row.rail);
+    el("mfmz-grip", row.thumb);
+    row.minus = key(row, row.control, -1, "minus");
+    row.input = el("mfmz-value", row.control, undefined, "input");
+    row.input.type = "text";
+    row.input.maxLength = 4;
+    row.plus = key(row, row.control, 1, "plus");
+    el("mfmz-edge", row.control);
+    bar.addEventListener("mousedown", function (event) {
+        event.preventDefault();
+        row.input.blur();
+        startDrag(row, event);
+    });
+    row.input.addEventListener("focus", function () {
+        row.control.classList.add("mfmz-control--focus");
+        row.input.select();
+        log("info", "a number field has the keyboard");
+    });
+    row.input.addEventListener("blur", function () {
+        row.control.classList.remove("mfmz-control--focus");
+        typed(row);
+    });
+    row.input.addEventListener("keydown", function (event) {
+        if (event.keyCode === 13) row.input.blur();
+    });
+    draw(row);
+    row.node = node;
+    return row;
+}
+
+function sendZoom() {
+    send("onZoom", { on: zoom.on, steps: zoom.steps.join(", ") });
+}
+
+function drawZoom() {
+    zoom.section.classList.toggle("mfmz-zoom--off", !zoom.on);
+    zoom.tiles.textContent = "";
+    zoom.steps.forEach(function (step) {
+        const tile = el("mfmz-tile", zoom.tiles);
+        el("mfmz-tile-text", tile, "x" + step);
+        if (zoom.steps.length < 2) return;
+        const remove = el("mfmz-tile-remove", tile);
+        el("mfmz-cross mfmz-cross--a", remove);
+        el("mfmz-cross mfmz-cross--b", remove);
+        remove.addEventListener("click", function () {
+            zoom.steps = zoom.steps.filter(function (other) { return other !== step; });
+            drawZoom();
+            sendZoom();
+        });
+    });
+    zoom.add.classList.toggle("mfmz-add--disabled", zoom.steps.length >= zoom.most);
+    placeLater();
+}
+
+function addStep() {
+    typed(zoom.row);
+    const step = zoom.row.value;
+    if (!zoom.on || zoom.steps.length >= zoom.most || zoom.steps.indexOf(step) >= 0) return;
+    zoom.steps = zoom.steps.concat(step).sort(function (a, b) { return a - b; });
+    drawZoom();
+    sendZoom();
+}
+
+function buildZoom(box, content) {
+    zoom = { on: content.on, steps: content.steps, most: content.most };
+    zoom.section = el("mfmz-zoom", box);
+    const toggle = el("mfmz-toggle", zoom.section);
+    const check = el("mfmz-check", toggle);
+    el("mfmz-check-mark", check);
+    el("mfmz-toggle-text", toggle, "Use my own zoom steps");
+    toggle.addEventListener("click", function () {
+        zoom.on = !zoom.on;
+        drawZoom();
+        sendZoom();
+    });
+    zoom.body = el("mfmz-zoom-body", zoom.section);
+    zoom.tiles = el("mfmz-tiles", zoom.body);
+    zoom.row = addRow(zoom.body, { label: "New step", value: 30, lowest: content.lowest, highest: content.highest, step: 1, parts: 10 });
+    zoom.row.input.maxLength = 5;
+    zoom.add = el("mfmz-add", zoom.row.node, "Add");
+    zoom.add.addEventListener("click", addStep);
+}
+
+function build(content) {
+    const box = el("mfmz-window", document.body);
+    const header = el("mfmz-header", box);
+    el("mfmz-title", header, "Mouse sensitivity");
+    el("mfmz-source", header, "Mouse and Zoom");
+    el("mfmz-divider", box);
+    const list = el("mfmz-rows", box);
+    content.sights.forEach(function (sight) {
+        addRow(list, Object.assign({ lowest: 0.01, step: 0.01, parts: 100 }, sight));
+    });
+    el("mfmz-divider", box);
+    const zoomHeader = el("mfmz-header", box);
+    el("mfmz-title", zoomHeader, "Sniper zoom");
+    el("mfmz-divider", box);
+    buildZoom(box, content.zoom);
+    el("mfmz-divider", box);
+    el("mfmz-note", box, "Sensitivity is the same setting as in the game's options. Changes apply at once.");
+    el("mfmz-window-border", box);
+    drawZoom();
+}
+
+// Gameface lays out new elements only in a later frame, so the height is known a moment after a change.
+function placeLater() {
+    setTimeout(place, 60);
+}
+
+function place() {
+    const height = Math.ceil(document.querySelector(".mfmz-window").getBoundingClientRect().height / viewEnv.remToPx(1)) + 2 * EDGE;
+    if (height === placed || height <= 2 * EDGE) return;
+    placed = height;
+    viewEnv.resizeViewRem(WIDTH, height);
+    const screen = viewEnv.getClientSizePx();
+    send("onPlace", {
+        x: Math.round(screen.width / 2 + viewEnv.remToPx(RIGHT_OF_CENTRE - EDGE)),
+        y: Math.round((screen.height - viewEnv.remToPx(height)) / 2),
+    });
+}
+
+function logPlace() {
+    const at = viewEnv.getViewGlobalPositionRem();
+    const screen = viewEnv.getClientSizePx();
+    log("info", "window at " + [viewEnv.remToPx(at.x), viewEnv.remToPx(at.y)].map(Math.round).join(" ")
+        + " of " + screen.width + "x" + screen.height);
+}
+
+let clicked = false;
+
+engine.whenReady.then(function () {
+    try {
+        build(JSON.parse(window.model.content));
+        document.addEventListener("mousemove", dragTo);
+        document.addEventListener("mouseup", stop);
+        engine.on("mousemove", dragTo);
+        engine.on("mouseup", stop);
+        document.addEventListener("mousedown", function () {
+            if (!clicked) log("info", "the window takes clicks");
+            clicked = true;
+        });
+        setTimeout(logPlace, 500);
+    } catch (e) {
+        log("error", "the window failed: " + e);
+    }
+});

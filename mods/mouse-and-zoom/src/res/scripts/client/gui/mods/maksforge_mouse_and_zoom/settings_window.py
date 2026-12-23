@@ -171,6 +171,13 @@ def _on_page(linkage, values):
         LOG_CURRENT_EXCEPTION()
 
 
+def set_zoom(is_on, steps):
+    """Takes the zoom choice made in the battle window and shows it on the settings page too."""
+    _store_zoom({'customZoom': is_on, 'zoomSteps': steps})
+    if _state['registered']:
+        _push()
+
+
 def _store_zoom(values):
     settings = _state['settings']
     wanted = {'enabled': bool(values.get('enabled', settings['enabled'])),

@@ -56,7 +56,7 @@ def install(settings):
         zooms = camera._cfg['zooms']
         return get_zooms(camera) if zooms == _original.get('zooms', zooms) else zooms
 
-    _original.update(camera=SniperCamera, methods={'_readConfigs': read_configs, '_SniperCamera__getZooms': get_zooms})
+    _original.update(camera=SniperCamera, wanted=wanted, methods={'_readConfigs': read_configs, '_SniperCamera__getZooms': get_zooms})
     SniperCamera._readConfigs = read_then_replace
     SniperCamera._SniperCamera__getZooms = get_all_zooms
 
@@ -65,14 +65,27 @@ def _replace(camera, own_steps):
     """All sniper cameras share one configuration, which the game reads once per client start."""
     config = camera._cfg
     game_zooms = _original.setdefault('zooms', list(camera._baseCfg['zooms']))
+    shake = camera._SniperCamera__dynamicCfg
+    game_shake = _original.setdefault('shake', list(shake['zoomExposure']))
     steps = own_steps or game_zooms
     if config['zooms'] != steps:
         camera._baseCfg['zooms'] = config['zooms'] = list(steps)
         config['zoom'] = min(steps, key=lambda step: abs(step - config['zoom']))
         LOG_NOTE(LOG_PREFIX, 'zoom steps: ' + written(steps))
     if steps != game_zooms:
-        shake = camera._SniperCamera__dynamicCfg
-        shake['zoomExposure'] = exposures(steps, game_zooms, shake['zoomExposure'])
+        shake['zoomExposure'] = exposures(steps, game_zooms, game_shake)
+    else:
+        shake['zoomExposure'] = list(game_shake)
+
+
+def apply_now():
+    """Gives the sniper sights of the running battle the steps chosen a moment ago."""
+    import BigWorld
+    sights = getattr(getattr(BigWorld.player(), 'inputHandler', None), 'ctrls', None) or {}
+    for sight in sights.values():
+        camera = getattr(sight, 'camera', None)
+        if _original and isinstance(camera, _original['camera']):
+            _replace(camera, _original['wanted']())
 
 
 def uninstall():

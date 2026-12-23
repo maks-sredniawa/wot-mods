@@ -294,6 +294,93 @@ class BattleKeysTest(ModTest):
         self.assertEqual((self.game.api.shown['raiseKey'], self.game.api.shown['lowerKey']), (['UP'], ['DOWN']))
 
 
+class BattleWindowTest(ModTest):
+
+    def menu(self, sight='sniper', **game):
+        self.start(**game)
+        self.game.battle(sight)
+        menu = self.game.menu()
+        menu._populate()
+        return menu
+
+    def model(self):
+        return self.game.windows()[0].content.getViewModel()
+
+    def test_opens_with_the_menu_and_closes_with_it(self):
+        menu = self.menu()
+        window, = self.game.windows()
+        self.assertEqual((window.parent, window.layer, menu.populated), ('menu window', 10, True))
+        menu._dispose()
+        self.assertEqual((self.game.windows(), menu.disposed, self.game.log.exceptions), ([], True, 0))
+
+    def test_shows_every_sight_and_marks_the_one_in_use(self):
+        self.menu('dualgun')
+        items = json.loads(self.model().values[0])['sights']
+        self.assertEqual([(item['name'], item['value'], item['highest']) for item in items],
+                         [('arcade', 0.35, 1.5), ('sniper', 0.42, 1.5), ('strategic', 0.4, 3.0), ('trajectory', 0.35, 3.0),
+                          ('freecam', 0.5, 3.0)])
+        self.assertEqual([item['name'] for item in items if item['used']], ['sniper'])
+
+    def test_steps_aside_for_the_games_settings_and_comes_back_with_new_values(self):
+        menu = self.menu()
+        menu.as_setVisibilityS(False)
+        self.assertEqual(self.game.windows(), [])
+        self.game.core.applySettings({'mouseSniperSens': 0.9})
+        menu.as_setVisibilityS(True)
+        self.assertEqual(json.loads(self.model().values[0])['sights'][1]['value'], 0.9)
+        self.assertTrue(menu.visible)
+
+    def test_change_sets_the_game_and_reaches_the_garage_page(self):
+        self.menu()
+        self.model().onSet({'name': 'sniper', 'value': 0.43})
+        self.model().onSet({'name': 'arcade', 'value': 99})
+        self.model().onSet({'name': 'nothing', 'value': 1})
+        self.assertEqual(self.game.core.applied, [{'mouseSniperSens': 0.43}, {'mouseArcadeSens': 1.5}])
+        self.assertEqual((self.game.api.shown['sniper'], self.game.log.exceptions), (0.43, 0))
+
+    def test_zoom_steps_chosen_in_battle_work_at_once_and_reach_the_garage_page(self):
+        self.menu()
+        camera, twin = self.game.sniper(), self.game.sniper()
+        sight = type('Sight', (), {})
+        self.game.player.inputHandler.ctrls = {'arcade': None, 'sniper': sight(), 'twinGun': sight(), 'arty': sight()}
+        self.game.player.inputHandler.ctrls['sniper'].camera = camera
+        self.game.player.inputHandler.ctrls['twinGun'].camera = twin
+        self.game.player.inputHandler.ctrls['arty'].camera = object()
+        shown = json.loads(self.model().values[0])['zoom']
+        self.assertEqual((shown['on'], shown['steps'], shown['most']), (False, GAME_ZOOMS, 20))
+        self.model().onZoom({'on': True, 'steps': '2, 4, 8, 16, 25, 30, 60'})
+        for used in (camera, twin):
+            self.assertEqual(self.scrolled(used), [2, 4, 8, 16, 25, 30, 60])
+            self.assertEqual(used.shake(), 0.2)
+        self.model().onZoom({'on': True, 'steps': '2, 4, 8, 16, 25, 60'})
+        camera._cfg['zoom'] = 4
+        self.assertEqual(camera.shake(), 0.5)
+        self.assertEqual((self.config()['custom_zoom'], self.config()['zoom_steps']), (True, [2, 4, 8, 16, 25, 60]))
+        self.assertEqual(self.game.api.shown['zoomSteps'], '2, 4, 8, 16, 25, 60')
+        self.model().onZoom({'on': False, 'steps': '2, 4, 8, 16, 25, 60'})
+        self.assertEqual((self.scrolled(camera), camera.shake(), self.game.log.exceptions), (GAME_ZOOMS, 0.2, 0))
+
+    def test_page_places_the_window(self):
+        self.menu()
+        self.model().onPlace({'x': 1454.0, 'y': 543.0})
+        self.assertEqual(self.game.windows()[0].place, (1454, 543))
+
+    def test_stays_away_when_switched_off_or_without_gameface(self):
+        self.menu(config={'enabled': False})
+        self.assertEqual(self.game.windows(), [])
+        self.mod.fini()
+        shutil.rmtree('mods')
+        self.menu(gameface=False)
+        self.assertEqual((self.game.windows(), len(self.game.log.errors)), ([], 1))
+
+    def test_fini_gives_the_menu_back(self):
+        self.menu()
+        self.mod.fini()
+        self.assertEqual(self.game.windows(), [])
+        for name in ('_populate', '_dispose', 'as_setVisibilityS'):
+            self.assertIs(self.game.menu.__dict__.get(name), self.game.menu_methods.get(name))
+
+
 class ZoomTest(ModTest):
 
     def test_game_zoom_is_untouched_until_switched_on(self):

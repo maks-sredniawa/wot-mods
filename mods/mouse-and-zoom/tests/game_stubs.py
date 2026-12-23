@@ -242,6 +242,89 @@ class Chat(object):
         self.messages.append(text)
 
 
+class Command(Event):
+    pass
+
+
+class ViewModel(object):
+
+    def __init__(self, properties=0, commands=0):
+        self.values, self.names, self.sizes = [], [], [properties, commands]
+        self._initialize()
+        assert self.sizes == [0, 0]
+
+    def _initialize(self):
+        pass
+
+    def _addStringProperty(self, name, value):
+        self.sizes[0] -= 1
+        self.names.append(name)
+        self.values.append(value)
+
+    def _addCommand(self, name):
+        self.sizes[1] -= 1
+        return Command()
+
+    def _setString(self, index, value):
+        assert isinstance(value, str)
+        self.values[index] = value
+
+
+class ViewSettings(object):
+
+    def __init__(self, layout_id):
+        self.layout_id, self.flags, self.model = layout_id, None, None
+
+
+class ViewImpl(object):
+
+    def __init__(self, settings):
+        self.settings, self.window = settings, None
+
+    def getViewModel(self):
+        return self.settings.model
+
+    def getParentWindow(self):
+        return self.window
+
+
+class WindowImpl(object):
+    opened = []
+
+    def __init__(self, flags, content, parent, layer):
+        self.flags, self.content, self.parent, self.layer, self.place = flags, content, parent, layer, None
+        content.window = self
+
+    def load(self):
+        for event, handler in self.content._getEvents():
+            event += handler
+        WindowImpl.opened.append(self)
+
+    def destroy(self):
+        WindowImpl.opened.remove(self)
+
+    def move(self, x, y):
+        self.place = (x, y)
+
+
+class IngameMenuMeta(object):
+
+    def as_setVisibilityS(self, value):
+        self.visible = value
+
+
+class Resource(object):
+
+    def __init__(self, path, layouts):
+        self.path, self.layouts = path, layouts
+
+    def dyn(self, key):
+        return Resource(self.path + (key,), self.layouts)
+
+    def __call__(self):
+        return self.layouts.get(self.path, -1)
+
+
 class Account(object):
     """The player in the garage, who has an input handler too."""
     inputHandler = type('LobbyInputHandler', (), {})()
@@ -251,7 +334,7 @@ class Avatar(object):
 
     def __init__(self, sight):
         self.cursor = False
-        self.inputHandler = type('AvatarInputHandler', (), {'ctrlModeName': sight})()
+        self.inputHandler = type('AvatarInputHandler', (), {'ctrlModeName': sight, 'ctrls': {}})()
 
     def isForcedGuiControlMode(self):
         return self.cursor
@@ -269,8 +352,8 @@ def _control(kind):
 class Game(object):
     """Replaces the game modules with fresh stubs and forgets every loaded mod module."""
 
-    def __init__(self, settings_page=True, saved=None, linked=True, gui_flash=True):
-        roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents', 'messenger', 'BigWorld')
+    def __init__(self, settings_page=True, saved=None, linked=True, gui_flash=True, gameface=True):
+        roots = ('gui', 'AvatarInputHandler', 'account_helpers', 'skeletons', 'helpers', 'PlayerEvents', 'messenger', 'BigWorld', 'frameworks')
         for name in [name for name in sys.modules if name.split('.')[0] in roots]:
             del sys.modules[name]
         self.log = Log()
@@ -313,6 +396,34 @@ class Game(object):
             module('gui.mods.gambiter', g_guiFlash=self.flash).__path__ = []
             module('gui.mods.gambiter.flash', COMPONENT_ALIGN=type('Align', (), {'CENTER': 'center'}),
                    COMPONENT_TYPE=type('Type', (), {'LABEL': 'Label'}))
+
+        path = ('mods', 'maksforge_mouse_and_zoom', 'views', 'SensitivityView')
+        for name in ('frameworks', 'gui.impl', 'gui.Scaleform', 'gui.Scaleform.daapi', 'gui.Scaleform.daapi.view',
+                     'gui.Scaleform.daapi.view.battle', 'gui.Scaleform.daapi.view.battle.shared'):
+            module(name).__path__ = []
+        module('gui.impl.gen', R=type('R', (), {'mods': Resource(path[:1], {path: 77} if gameface else {})})())
+        module('gui.impl.pub', ViewImpl=ViewImpl, WindowImpl=WindowImpl)
+        module('frameworks.wulf', ViewModel=ViewModel, ViewSettings=ViewSettings, ViewFlags=type('F', (), {'VIEW': 1}),
+               WindowFlags=type('W', (), {'WINDOW': 1}), WindowLayer=type('L', (), {'TOP_WINDOW': 10}))
+        WindowImpl.opened = []
+
+        class IngameMenu(IngameMenuMeta):
+
+            def getParentWindow(self):
+                return 'menu window'
+
+            def _populate(self):
+                self.populated = True
+
+            def _dispose(self):
+                self.disposed = True
+
+        self.menu = IngameMenu
+        self.menu_methods = dict(IngameMenu.__dict__)
+        module('gui.Scaleform.daapi.view.battle.shared.ingame_menu', IngameMenu=IngameMenu)
+
+    def windows(self):
+        return WindowImpl.opened
 
     def battle(self, sight='sniper'):
         self.player = Avatar(sight)
