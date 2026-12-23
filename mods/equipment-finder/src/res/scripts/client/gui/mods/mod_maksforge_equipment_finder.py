@@ -9,11 +9,3 @@ def init():
             screen.install(settings)
     except Exception:
         LOG_CURRENT_EXCEPTION()
-
-
-def fini():
-    try:
-        from gui.mods.maksforge_equipment_finder import screen
-        screen.uninstall()
-    except Exception:
-        LOG_CURRENT_EXCEPTION()

@@ -109,25 +109,6 @@ class ViewComponent(object):
         return ()
 
 
-class SetupScreen(object):
-    """Stands in for the equipment screen: a plain view that takes child views by resource id."""
-
-    def __init__(self):
-        self.children = {}
-        self.loaded = False
-
-    def _onLoading(self, **kwargs):
-        self.loaded = True
-
-    def setChildView(self, resource_id, view):
-        self.children[resource_id] = view
-        view.load()
-
-    def open(self):
-        self._onLoading(selectedSlot=0)
-        return self.children.get(LAYOUT_ID)
-
-
 class Device(object):
 
     def __init__(self, intCD, inventoryCount=0):
@@ -204,19 +185,16 @@ class Game(object):
         self.synced = Event()
         self.current = type('CurrentVehicle', (), {'item': None, 'onChanged': Event()})()
         cache = type('ItemsCache', (), {'items': self.items, 'onSyncCompleted': self.synced})()
-        self.screen = type('BaseHangarAmmunitionSetupView', (SetupScreen,), {
-            '_onLoading': lambda view, **kwargs: SetupScreen._onLoading(view, **kwargs)})
-        self.game_method = self.screen.__dict__['_onLoading']
+        self.presenters = {}
         module('debug_utils', LOG_NOTE=self.log.note, LOG_ERROR=self.log.error, LOG_CURRENT_EXCEPTION=self.log.exception)
         module('CurrentVehicle', g_currentVehicle=self.current)
         module('gui')
         module('gui.mods').__path__ = [MODS_DIR]
-        for name in ('frameworks', 'gui.impl', 'gui.impl.pub', 'gui.impl.lobby', 'gui.impl.lobby.tank_setup',
-                     'gui.impl.lobby.tank_setup.ammunition_setup', 'gui.shared', 'gui.shared.utils', 'skeletons', 'skeletons.gui'):
+        for name in ('frameworks', 'gui.impl', 'gui.impl.pub', 'gui.shared', 'gui.shared.utils', 'skeletons', 'skeletons.gui'):
             module(name)
         module('frameworks.wulf', ViewModel=ViewModel)
         module('gui.impl.pub.view_component', ViewComponent=ViewComponent)
-        module('gui.impl.lobby.tank_setup.ammunition_setup.base_hangar', BaseHangarAmmunitionSetupView=self.screen)
+        module('gui.shared.system_factory', registerDynamicRandomHangarPresenters=self.register)
         module('gui.shared.utils.requesters', REQ_CRITERIA=type('Criteria', (), {'INVENTORY': IN_INVENTORY}))
         module('helpers', dependency=type('dependency', (), {'instance': staticmethod(lambda _: cache)}))
         module('skeletons.gui.shared', IItemsCache=object)
@@ -225,3 +203,15 @@ class Game(object):
         module('gui.impl.gen', R=resources)
         if gameface:
             module('openwg_gameface', gf_mod_inject=gf_mod_inject)
+
+    def register(self, layout_id, make):
+        assert layout_id not in self.presenters
+        self.presenters[layout_id] = make
+
+    def open_garage(self, cards=True):
+        """The garage builds and loads the mod's view; the page then says whether equipment cards are on screen."""
+        view = self.presenters[LAYOUT_ID]()
+        view.load()
+        if cards:
+            view.viewModel.onCards({'shown': True})
+        return view

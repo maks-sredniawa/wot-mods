@@ -14,9 +14,9 @@ ASSETS = 'coui://gui/gameface/mods/maksforge_equipment_finder/OtherTanksView/Oth
 
 
 class OtherTanksModel(ViewModel):
-    __slots__ = ('onJsLog',)
+    __slots__ = ('onCards', 'onJsLog')
 
-    def __init__(self, properties=2, commands=1):
+    def __init__(self, properties=2, commands=2):
         super(OtherTanksModel, self).__init__(properties=properties, commands=commands)
 
     def getTanks(self):
@@ -28,6 +28,7 @@ class OtherTanksModel(ViewModel):
     def _initialize(self):
         super(OtherTanksModel, self)._initialize()
         self._addStringProperty('tanks', '{}')
+        self.onCards = self._addCommand('onCards')
         self.onJsLog = self._addCommand('onJsLog')
         gf_mod_inject(self, MODEL_NAME, styles=[ASSETS + '.css'], modules=[ASSETS + '.js'])
 
@@ -37,21 +38,25 @@ class OtherTanksView(ViewComponent):
     def __init__(self, layoutID, settings):
         super(OtherTanksView, self).__init__(layoutID=layoutID, model=OtherTanksModel)
         self.__settings = settings
+        self.__cardsShown = False
 
     @property
     def viewModel(self):
         return super(OtherTanksView, self).getViewModel()
 
-    def _onLoading(self, *args, **kwargs):
-        super(OtherTanksView, self)._onLoading(*args, **kwargs)
-        self.__refresh()
-
     def _getEvents(self):
-        return ((self.viewModel.onJsLog, self.__onJsLog),
+        return ((self.viewModel.onCards, self.__onCards),
+                (self.viewModel.onJsLog, self.__onJsLog),
                 (tanks.items_cache().onSyncCompleted, self.__refresh),
                 (g_currentVehicle.onChanged, self.__refresh))
 
+    def __onCards(self, args=None):
+        self.__cardsShown = bool((args or {}).get('shown'))
+        self.__refresh()
+
     def __refresh(self, *_):
+        if not self.__cardsShown:
+            return
         try:
             content = json.dumps(tanks.by_device(self.__settings['only_when_depot_is_empty']), sort_keys=True)
             if content != self.viewModel.getTanks():

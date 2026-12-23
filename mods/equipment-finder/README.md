@@ -1,13 +1,13 @@
 # Equipment Finder
 
-A World of Tanks mod for the equipment screen. When the depot has none of a piece but other tanks of yours carry it, the card says so: on how many tanks it is, and which ones.
+A World of Tanks mod for the equipment cards in the garage. When the depot has none of a piece but other tanks of yours carry it, the card says so: on how many tanks it is, and which ones.
 
 - It covers standard, bond, bounty and experimental equipment. Each level of experimental equipment counts separately, as the game lists them.
 - Every loadout of a tank counts, not only the selected one, and a tank is named once.
 - Pieces already on the tank you are equipping, in any of its loadouts, show nothing.
 - When not all names fit on the card, the rest is a number. The game's own tooltip on the card lists the tanks too, up to about 120 characters.
 
-It only shows information. It never demounts, buys or moves equipment.
+It only shows information. It never demounts, buys or moves equipment. It works in the main garage; other modes and their garages (Onslaught, Frontline, events) don't have it.
 
 ## Install
 
