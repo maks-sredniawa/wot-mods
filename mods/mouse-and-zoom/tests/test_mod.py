@@ -72,7 +72,7 @@ class SensitivityTest(ModTest):
         numbers, bars = self.controls('createNumericStepper'), self.controls('createSlider')
         ranges = {'arcade': 1.5, 'sniper': 1.5, 'strategic': 3.0, 'trajectory': 3.0, 'freecam': 3.0}
         self.assertEqual(dict((name, control['args']) for name, control in numbers.items()),
-                         dict((name, (0.01, highest, 0.01)) for name, highest in ranges.items()))
+                         dict((name, (0.01, 10.0, 0.01)) for name in ranges))
         self.assertEqual(dict((name, control['args']) for name, control in bars.items()),
                          dict((name + 'Bar', (0.01, highest, 0.01)) for name, highest in ranges.items()))
         self.assertTrue(all(control['manual'] for control in numbers.values()))
@@ -103,10 +103,12 @@ class SensitivityTest(ModTest):
         self.game.api.apply(arcadeBar=0.35)
         self.assertEqual(self.game.account.values['mouseArcadeSens'], 0.35)
 
-    def test_value_past_the_games_range_is_held_at_its_end(self):
+    def test_number_may_pass_the_games_bar_but_ends_at_ten(self):
         self.start()
         self.game.api.apply(arcade=9.0)
-        self.assertEqual(self.game.account.values['mouseArcadeSens'], 1.5)
+        self.assertEqual(self.game.account.values['mouseArcadeSens'], 9.0)
+        self.game.api.apply(arcade=99.0)
+        self.assertEqual(self.game.account.values['mouseArcadeSens'], 10.0)
 
     def test_typed_value_is_set_in_the_game_and_only_that_one(self):
         self.start()
@@ -161,6 +163,19 @@ class LinkTest(ModTest):
         self.game.api.answer()
         self.assertEqual((self.pair(), self.pair('sniper')), ((0.27, 0.27), (0.42, 0.42)))
         self.assertEqual((self.game.core.applied, self.game.log.exceptions), ([], 0))
+
+    def test_number_past_the_end_of_the_bar_is_not_pulled_back(self):
+        self.start()
+        self.game.api.move(strategic=4.5)
+        self.game.api.answer()
+        self.assertEqual(self.pair('strategic'), (4.5, 3.0))
+        self.game.api.apply()
+        self.assertEqual(self.game.core.applied, [{'mouseStrategicSens': 4.5}])
+        self.game.api.open()
+        self.game.api.move(sniperBar=0.5)
+        self.game.api.answer()
+        self.game.api.apply()
+        self.assertEqual((self.game.core.applied[1:], self.pair('strategic')), ([{'mouseSniperSens': 0.5}], (4.5, 3.0)))
 
     def test_fast_drag_ends_with_both_at_the_last_place(self):
         self.start()
@@ -245,8 +260,8 @@ class BattleKeysTest(ModTest):
         self.game.clock.run(2)
         self.assertEqual(self.value(), held)
         self.game.press('UP')
-        self.game.clock.run(20)
-        self.assertEqual(self.value(), 1.5)
+        self.game.clock.run(100)
+        self.assertEqual(self.value(), 10.0)
 
     def test_other_keys_during_a_hold_do_not_add_steps(self):
         self.fight()
@@ -378,7 +393,7 @@ class MenuWindowTest(ModTest):
         self.model().onSet({'name': 'sniper', 'value': 0.43})
         self.model().onSet({'name': 'arcade', 'value': 99})
         self.model().onSet({'name': 'nothing', 'value': 1})
-        self.assertEqual(self.game.core.applied, [{'mouseSniperSens': 0.43}, {'mouseArcadeSens': 1.5}])
+        self.assertEqual(self.game.core.applied, [{'mouseSniperSens': 0.43}, {'mouseArcadeSens': 10.0}])
         self.assertEqual((self.game.api.shown['sniper'], self.game.log.exceptions), (0.43, 0))
 
     def test_zoom_steps_chosen_in_battle_work_at_once_and_reach_the_garage_page(self):

@@ -185,7 +185,9 @@ class LiveSettingsApi(SettingsApi):
         self.live.remove(callback)
 
     def setControlValue(self, linkage, control, value):
-        self.move(**{control: value})
+        limits = [item['args'][:2] for column in ('column1', 'column2') for item in self.template[column]
+                  if item.get('varName') == control and item.get('args')]
+        self.move(**{control: min(limits[0][1], max(limits[0][0], value)) if limits else value})
         return True
 
     def move(self, **values):

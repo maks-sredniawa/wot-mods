@@ -13,10 +13,10 @@ SIGHTS = {'arcade': 'arcade', 'sniper': 'sniper', 'dualgun': 'sniper', 'twinGun'
 
 class BattleKeys(object):
 
-    def __init__(self, keys_of, is_held, fields, show):
+    def __init__(self, keys_of, is_held, labels, show):
         self._keys_of = keys_of
         self._is_held = is_held
-        self._fields = fields
+        self._labels = labels
         self._show = show
         self._direction = 0
         self._callback = None
@@ -52,10 +52,9 @@ class BattleKeys(object):
         if name is None:
             self._stop()
             return
-        label, highest = self._fields[name]
-        value = min(highest, max(STEP, round(sensitivity.current()[name] + self._direction * STEP, 2)))
+        value = min(sensitivity.HIGHEST, max(sensitivity.LOWEST, round(sensitivity.current()[name] + self._direction * STEP, 2)))
         sensitivity.store({name: value})
-        self._show('%s %.2f' % (label, value))
+        self._show('%s %.2f' % (self._labels[name], value))
         self._callback = BigWorld.callback(wait, self._repeat)
 
     def _repeat(self):

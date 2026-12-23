@@ -130,7 +130,7 @@ def _fail():
 def _content(settings, fields):
     values = sensitivity.current()
     used = battle_keys.SIGHTS.get(getattr(BigWorld.player().inputHandler, 'ctrlModeName', None))
-    sights = [{'name': name, 'label': label, 'highest': highest, 'value': values[name], 'used': name == used}
+    sights = [{'name': name, 'label': label, 'highest': highest, 'top': sensitivity.HIGHEST, 'value': values[name], 'used': name == used}
               for name, label, highest, _ in fields]
     steps = zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']
     return json.dumps({'sights': sights, 'zoom': {
@@ -139,9 +139,8 @@ def _content(settings, fields):
 
 
 def _set(fields, name, value):
-    highest = dict((field[0], field[2]) for field in fields)
-    if name in highest:
-        value = min(highest[name], max(battle_keys.STEP, round(float(value), 2)))
+    if name in [field[0] for field in fields]:
+        value = min(sensitivity.HIGHEST, max(sensitivity.LOWEST, round(float(value), 2)))
         if sensitivity.store({name: value}):
             LOG_NOTE(zoom.LOG_PREFIX, 'set in the window: %s %.2f' % (name, value))
 

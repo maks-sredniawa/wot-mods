@@ -6,8 +6,9 @@ ECHO_SECONDS = 1.0
 
 class Pairs(object):
 
-    def __init__(self, names, bar_of, set_control):
-        self._names = names
+    def __init__(self, bar_ends, bar_of, set_control):
+        self._names = list(bar_ends)
+        self._bar_ends = bar_ends
         self._bar_of = bar_of
         self._set = set_control
         self._seen = {}
@@ -25,7 +26,11 @@ class Pairs(object):
                 if control in values:
                     self._seen[control] = round(values[control], 2)
             if moved:
-                self._copy(self._seen[moved[0]], bar if moved[0] == name else name)
+                value = self._seen[moved[0]]
+                if moved[0] == name:
+                    self._copy(min(value, self._bar_ends[name]), bar)
+                else:
+                    self._copy(value, name)
 
     def _is_moved(self, control, values):
         """The page answers late, so a value this class has just set comes back and is not the player's."""

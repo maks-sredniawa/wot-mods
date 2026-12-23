@@ -6,7 +6,7 @@ LINKAGE = 'maksforge.mouse_and_zoom'
 BAR = 'Bar'
 STEP = 0.01
 MIN_SENSITIVITY = 0.01
-# The same ends as the game's own sliders, which could not show more.
+# The bars end where the game's own sliders do. A typed number may go on to sensitivity.HIGHEST.
 FIELDS = (
     ('arcade', 'Arcade sight', 1.5, 'The normal view from behind the tank.'),
     ('sniper', 'Sniper sight', 1.5, 'The zoomed-in view through the gun sight.'),
@@ -69,7 +69,7 @@ def _on_game_settings(diff):
 def _values():
     settings = _state['settings']
     numbers = sensitivity.current()
-    bars = dict((name + BAR, value) for name, value in numbers.items())
+    bars = dict((name + BAR, min(numbers[name], end)) for name, _, end, _ in FIELDS)
     bars.update(_state['keys'])
     return dict(numbers, enabled=bool(settings['enabled']), customZoom=bool(settings['custom_zoom']),
                 zoomSteps=zoom.written(zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']), **bars)
@@ -101,11 +101,11 @@ def _register():
     LOG_NOTE(zoom.LOG_PREFIX, 'settings page ready, ' + ('bars and numbers linked' if linked else 'numbers only'))
     g_modsSettingsApi.onWindowOpened += _on_opened
     _state['battle_keys'] = battle_keys.BattleKeys(
-        _battle_key, g_modsSettingsApi.checkKeyset, dict((name, (label, highest)) for name, label, highest, _ in FIELDS),
+        _battle_key, g_modsSettingsApi.checkKeyset, dict((name, label) for name, label, _, _ in FIELDS),
         battle_text.show)
     _state['battle_keys'].install()
     if linked:
-        _state['pairs'] = pairs.Pairs([field[0] for field in FIELDS], _bar_of,
+        _state['pairs'] = pairs.Pairs(dict((name, end) for name, _, end, _ in FIELDS), _bar_of,
                                       lambda control, value: g_modsSettingsApi.setControlValue(LINKAGE, control, value))
         g_modsSettingsApi.registerLiveSettingsChange(LINKAGE, _on_move)
     _on_opened()
@@ -148,10 +148,10 @@ def _on_move(*args):
 def _moved(values):
     """The sensitivities the player changed. An open page never redraws, so the one of number and bar left alone is stale."""
     before, moved = _state['on_screen'], {}
-    for name, _, highest, _ in FIELDS:
+    for name, _, _, _ in FIELDS:
         for control in (name + BAR, name):
             if control in values and round(values[control], 2) != before.get(control):
-                moved[name] = min(highest, max(MIN_SENSITIVITY, round(values[control], 2)))
+                moved[name] = min(sensitivity.HIGHEST, max(sensitivity.LOWEST, round(values[control], 2)))
     _state['on_screen'] = dict(before, **dict((name + end, round(values[name + end], 2)) for name, _, _, _ in FIELDS
                                               for end in ('', BAR) if name + end in values))
     return moved
@@ -213,7 +213,7 @@ def _sensitivity(templates, values, fields, linked):
             controls.append(templates.createSlider(
                 label, _bar_of(name), values[_bar_of(name)], MIN_SENSITIVITY, highest, STEP, tooltip=tooltip))
         controls.append(templates.createNumericStepper(
-            'or type it' if linked else label, name, values[name], MIN_SENSITIVITY, highest, STEP, manual=True, tooltip=tooltip))
+            'or type it' if linked else label, name, values[name], MIN_SENSITIVITY, sensitivity.HIGHEST, STEP, manual=True, tooltip=tooltip))
     return controls
 
 

@@ -4,6 +4,9 @@ from account_helpers.settings_core.settings_constants import CONTROLS
 from helpers import dependency
 from skeletons.account_helpers.settings_core import ISettingsCore
 
+LOWEST = 0.01
+HIGHEST = 10.0
+
 KEYS = (
     ('arcade', CONTROLS.MOUSE_ARCADE_SENS),
     ('sniper', CONTROLS.MOUSE_SNIPER_SENS),

@@ -31,16 +31,16 @@ function rounded(row, value) {
 }
 
 function draw(row) {
-    const share = (row.value - row.lowest) / (row.highest - row.lowest) * 100 + "%";
+    const share = Math.min(1, (row.value - row.lowest) / (row.highest - row.lowest)) * 100 + "%";
     row.fill.style.width = share;
     row.thumb.style.left = share;
     row.input.value = row.name ? row.value.toFixed(2) : String(row.value);
     row.minus.classList.toggle("mfmz-step--disabled", row.value <= row.lowest);
-    row.plus.classList.toggle("mfmz-step--disabled", row.value >= row.highest);
+    row.plus.classList.toggle("mfmz-step--disabled", row.value >= row.top);
 }
 
 function change(row, value, quiet) {
-    const next = rounded(row, Math.min(row.highest, Math.max(row.lowest, value)));
+    const next = rounded(row, Math.min(row.top, Math.max(row.lowest, value)));
     if (next !== row.value) {
         row.value = next;
         row.unsent = true;
@@ -118,7 +118,7 @@ function addRow(parent, item) {
     const node = el("mfmz-row" + (item.used ? " mfmz-row--last-used" : ""), parent);
     el("mfmz-mark", node);
     el("mfmz-label", node, item.label);
-    const row = { name: item.name, value: item.value, lowest: item.lowest, highest: item.highest, step: item.step,
+    const row = { name: item.name, value: item.value, lowest: item.lowest, highest: item.highest, top: item.top, step: item.step,
         parts: item.parts, unsent: false };
     row.control = el("mfmz-control", node);
     const bar = el("mfmz-bar", row.control);
@@ -130,7 +130,7 @@ function addRow(parent, item) {
     row.minus = key(row, row.control, -1, "minus");
     row.input = el("mfmz-value", row.control, undefined, "input");
     row.input.type = "text";
-    row.input.maxLength = 4;
+    row.input.maxLength = 5;
     row.plus = key(row, row.control, 1, "plus");
     el("mfmz-edge", row.control);
     bar.addEventListener("mousedown", function (event) {
@@ -204,7 +204,7 @@ function buildZoom(box, content) {
     });
     zoom.body = el("mfmz-zoom-body", zoom.section);
     zoom.tiles = el("mfmz-tiles", zoom.body);
-    zoom.row = addRow(zoom.body, { label: "New step", value: Math.min(30, content.highest), lowest: content.lowest, highest: content.highest, step: 1, parts: 10 });
+    zoom.row = addRow(zoom.body, { label: "New step", value: Math.min(30, content.highest), lowest: content.lowest, highest: content.highest, top: content.highest, step: 1, parts: 10 });
     zoom.row.input.maxLength = 5;
     zoom.add = el("mfmz-add", zoom.row.node, "Add");
     zoom.add.addEventListener("click", addStep);
