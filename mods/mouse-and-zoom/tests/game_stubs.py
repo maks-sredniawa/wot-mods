@@ -80,6 +80,8 @@ class SettingsApi(object):
     def __init__(self, saved=None):
         self.shown = saved
         self.callback = None
+        self.onWindowOpened = Event()
+        self.page = {}
         self.template = None
 
     def setModTemplate(self, linkage, template, callback):
@@ -95,8 +97,14 @@ class SettingsApi(object):
         self.shown = values
         self.callback(linkage, values)
 
+    def open(self):
+        self.page = dict(self.shown)
+        self.onWindowOpened()
+
     def apply(self, **values):
-        self.updateModSettings(self.linkage, dict(self.shown, **values))
+        """An open page sends what its controls show, and does not redraw when a mod updates its values."""
+        self.page.update(values)
+        self.updateModSettings(self.linkage, dict(self.page))
 
 
 class SniperCamera(object):
@@ -174,5 +182,5 @@ class Game(object):
         module('helpers', dependency=type('dependency', (), {'instance': staticmethod(lambda _: self.core)}))
         if settings_page:
             templates = type('templates', (), dict((name, staticmethod(_control(name))) for name in (
-                'createLabel', 'createCheckbox', 'createInput', 'createNumericStepper')))
+                'createLabel', 'createCheckbox', 'createInput', 'createNumericStepper', 'createSlider')))
             module('gui.modsSettingsApi', g_modsSettingsApi=self.api, templates=templates)

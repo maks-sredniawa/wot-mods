@@ -39,6 +39,8 @@ class ModTest(unittest.TestCase):
         self.mod.init()
         if garage:
             self.game.garage({})
+            if self.game.api.template:
+                self.game.api.open()
 
     def config(self):
         with open(CONFIG_PATH) as f:
@@ -60,10 +62,50 @@ class SensitivityTest(ModTest):
                          [0.35, 0.42, 0.4, 0.35, 0.5])
         self.assertEqual(self.game.log.exceptions, 0)
 
-    def test_fields_take_typed_numbers_in_hundredths(self):
+    def controls(self, kind):
+        template = self.game.api.template
+        return dict((control['varName'], control) for control in template['column1'] + template['column2'] if control['type'] == kind)
+
+    def test_every_view_has_a_bar_and_a_typed_number_with_the_games_range(self):
         self.start()
-        fields = [control for control in self.game.api.template['column1'] if control['type'] == 'createNumericStepper']
-        self.assertEqual([(field['args'], field['manual']) for field in fields], [((0.01, 5.0, 0.01), True)] * 5)
+        numbers, bars = self.controls('createNumericStepper'), self.controls('createSlider')
+        ranges = {'arcade': 1.5, 'sniper': 1.5, 'strategic': 3.0, 'trajectory': 3.0, 'freecam': 3.0}
+        self.assertEqual(dict((name, control['args']) for name, control in numbers.items()),
+                         dict((name, (0.01, highest, 0.01)) for name, highest in ranges.items()))
+        self.assertEqual(dict((name, control['args']) for name, control in bars.items()),
+                         dict((name + 'Bar', (0.01, highest, 0.01)) for name, highest in ranges.items()))
+        self.assertTrue(all(control['manual'] for control in numbers.values()))
+
+    def test_moving_the_bar_sets_the_value(self):
+        self.start()
+        self.game.api.apply(arcadeBar=0.5)
+        self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.5}])
+        self.assertEqual((self.game.api.shown['arcade'], self.game.api.shown['arcadeBar']), (0.5, 0.5))
+
+    def test_the_typed_number_counts_when_both_changed(self):
+        self.start()
+        self.game.api.apply(arcade=0.27, arcadeBar=0.5)
+        self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.27}])
+
+    def test_the_control_left_alone_does_not_undo_the_other(self):
+        self.start()
+        self.game.api.apply(arcade=0.27)
+        self.game.api.apply(customZoom=True)
+        self.game.api.apply(sniperBar=0.9)
+        self.game.api.apply(arcadeBar=0.6)
+        self.assertEqual(self.game.core.applied, [{'mouseArcadeSens': 0.27}, {'mouseSniperSens': 0.9}, {'mouseArcadeSens': 0.6}])
+
+    def test_bar_can_go_back_to_where_it_was_after_the_page_is_opened_again(self):
+        self.start()
+        self.game.api.apply(arcade=0.27)
+        self.game.api.open()
+        self.game.api.apply(arcadeBar=0.35)
+        self.assertEqual(self.game.account.values['mouseArcadeSens'], 0.35)
+
+    def test_value_past_the_games_range_is_held_at_its_end(self):
+        self.start()
+        self.game.api.apply(arcade=9.0)
+        self.assertEqual(self.game.account.values['mouseArcadeSens'], 1.5)
 
     def test_typed_value_is_set_in_the_game_and_only_that_one(self):
         self.start()
@@ -182,6 +224,11 @@ class InstallTest(ModTest):
         for name in ('_readBaseCfg', '_readConfigs', '_SniperCamera__getZooms'):
             self.assertIs(self.game.sniper.__dict__[name], game_stubs.SniperCamera.__dict__[name])
         self.assertEqual((self.game.garage.handlers, self.game.core.onSettingsApplied.handlers), ([], []))
+
+    def test_fini_after_the_garage_leaves_the_page_api(self):
+        self.start()
+        self.mod.fini()
+        self.assertEqual((self.game.api.onWindowOpened.handlers, self.game.log.exceptions), ([], 0))
 
 
 if __name__ == '__main__':

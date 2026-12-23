@@ -3,18 +3,19 @@ from debug_utils import LOG_CURRENT_EXCEPTION, LOG_ERROR, LOG_NOTE
 from gui.mods.maksforge_mouse_and_zoom import config, sensitivity, zoom
 
 LINKAGE = 'maksforge.mouse_and_zoom'
-MIN_SENSITIVITY = 0.01
-MAX_SENSITIVITY = 5.0
+BAR = 'Bar'
 STEP = 0.01
+MIN_SENSITIVITY = 0.01
+# The same ends as the game's own sliders, which could not show more.
 FIELDS = (
-    ('arcade', 'Arcade sight', 'The normal view from behind the tank.'),
-    ('sniper', 'Sniper sight', 'The zoomed-in view through the gun sight.'),
-    ('strategic', 'Artillery sight', "Artillery's view from above."),
-    ('trajectory', 'Trajectory view', "Artillery's view along the shell's path."),
-    ('freecam', 'Free camera', 'The free camera after your tank is destroyed.'),
+    ('arcade', 'Arcade sight', 1.5, 'The normal view from behind the tank.'),
+    ('sniper', 'Sniper sight', 1.5, 'The zoomed-in view through the gun sight.'),
+    ('strategic', 'Artillery sight', 3.0, "Artillery's view from above."),
+    ('trajectory', 'Trajectory view', 3.0, "Artillery's view along the shell's path."),
+    ('freecam', 'Free camera', 3.0, 'The free camera after your tank is destroyed.'),
 )
 
-_state = {'settings': None, 'registered': False, 'pushing': False}
+_state = {'settings': None, 'registered': False, 'pushing': False, 'on_screen': {}}
 
 
 def install(settings):
@@ -33,6 +34,9 @@ def uninstall():
         return
     g_playerEvents.onAccountShowGUI -= _on_garage
     sensitivity.settings_core().onSettingsApplied -= _on_game_settings
+    if _state['registered']:
+        from gui.modsSettingsApi import g_modsSettingsApi
+        g_modsSettingsApi.onWindowOpened -= _on_opened
     _state.update(settings=None, registered=False)
 
 
@@ -56,8 +60,10 @@ def _on_game_settings(diff):
 
 def _values():
     settings = _state['settings']
-    return dict(sensitivity.current(), enabled=bool(settings['enabled']), customZoom=bool(settings['custom_zoom']),
-                zoomSteps=zoom.written(zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']))
+    numbers = sensitivity.current()
+    bars = dict((name + BAR, value) for name, value in numbers.items())
+    return dict(numbers, enabled=bool(settings['enabled']), customZoom=bool(settings['custom_zoom']),
+                zoomSteps=zoom.written(zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']), **bars)
 
 
 def _push():
@@ -78,16 +84,37 @@ def _register():
     values = _values()
     shown = g_modsSettingsApi.setModTemplate(LINKAGE, _template(templates, values), _on_page) or {}
     _state['registered'] = True
+    g_modsSettingsApi.onWindowOpened += _on_opened
+    _on_opened()
     # The API shows what it saved last time, but the game's own settings and config.json have the last word.
     if any(shown.get(name) != value for name, value in values.items()):
         _push()
+
+
+def _on_opened(*_):
+    try:
+        _state['on_screen'] = _values()
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+
+
+def _moved(values):
+    """The sensitivities the player changed. An open page never redraws, so the one of number and bar left alone is stale."""
+    before, moved = _state['on_screen'], {}
+    for name, _, highest, _ in FIELDS:
+        for control in (name + BAR, name):
+            if control in values and round(values[control], 2) != before.get(control):
+                moved[name] = min(highest, max(MIN_SENSITIVITY, round(values[control], 2)))
+    _state['on_screen'] = dict(before, **dict((name + end, round(values[name + end], 2)) for name, _, _, _ in FIELDS
+                                              for end in ('', BAR) if name + end in values))
+    return moved
 
 
 def _on_page(linkage, values):
     if linkage != LINKAGE or _state['pushing'] or _state['settings'] is None:
         return
     try:
-        changed = sensitivity.store(values)
+        changed = sensitivity.store(_moved(values))
         if changed:
             LOG_NOTE(zoom.LOG_PREFIX, 'sensitivity: ' + ', '.join('%s %.2f' % pair for pair in sorted(changed.items())))
         _store_zoom(values)
@@ -111,16 +138,24 @@ def _tooltip(header, body):
     return '{HEADER}%s{/HEADER}{BODY}%s{/BODY}' % (header, body)
 
 
+def _sensitivity(templates, values, fields):
+    controls = []
+    for name, label, highest, body in fields:
+        controls.append(templates.createSlider(
+            label, name + BAR, values[name + BAR], MIN_SENSITIVITY, highest, STEP,
+            tooltip=_tooltip(label, body + " The same setting as the slider in the game's controls.")))
+        controls.append(templates.createNumericStepper(
+            label + ', exact number', name, values[name], MIN_SENSITIVITY, highest, STEP, manual=True,
+            tooltip=_tooltip(label, 'Type the number instead of moving the bar. If you change both, the number counts. '
+                                    'The two match again when you open this page the next time.')))
+    return controls
+
+
 def _template(templates, values):
     return {
         'modDisplayName': 'Mouse and Zoom',
         'enabled': values['enabled'],
-        'column1': [templates.createLabel('Mouse sensitivity')] + [
-            templates.createNumericStepper(
-                label, name, values[name], MIN_SENSITIVITY, MAX_SENSITIVITY, STEP, manual=True,
-                tooltip=_tooltip(label, body + " The same setting as the slider in the game's controls."))
-            for name, label, body in FIELDS],
-        'column2': [
+        'column1': [templates.createLabel('Mouse sensitivity')] + _sensitivity(templates, values, FIELDS[:2]) + [
             templates.createLabel('Sniper zoom'),
             templates.createCheckbox(
                 'Use my own zoom steps', 'customZoom', values['customZoom'],
@@ -130,4 +165,5 @@ def _template(templates, values):
                 tooltip=_tooltip('Zoom steps', 'Up to %d numbers from %g to %g with commas between them, for example 2, 4, 10, 25. '
                                  'A list that cannot be read is changed back.' % (zoom.MAX_STEPS, zoom.MIN_ZOOM, zoom.MAX_ZOOM))),
         ],
+        'column2': [templates.createLabel('Mouse sensitivity, other views')] + _sensitivity(templates, values, FIELDS[2:]),
     }

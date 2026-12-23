@@ -2,7 +2,7 @@
 
 A World of Tanks mod that lets you type your mouse sensitivity as an exact number and choose your own sniper zoom steps.
 
-- **Mouse sensitivity:** one number field each for the arcade, sniper and artillery sights, the trajectory view and the free camera, in steps of 0.01. They are the same settings as the sliders in the game's controls, so a change in one place shows in the other.
+- **Mouse sensitivity:** a bar to move and a number to type, in steps of 0.01, for the arcade, sniper and artillery sights, the trajectory view and the free camera. They are the same settings as the sliders in the game's controls, with the same range, so a change in one place shows in the other. If you change both the bar and the number, the number counts.
 - **Zoom steps:** up to 20 steps of your own, from x1 to x100, in place of the game's x2, x4, x8, x16 and x25. They work from the next battle, and all of them work whatever the game's x16 and x25 option says.
 
 The numbers are shown at two decimals. A finer value set with the game's slider stays as it is until you change that number.
