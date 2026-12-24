@@ -247,7 +247,7 @@ class CheckTest(unittest.TestCase):
 
     def answering(self, code):
         (self.root / 'mods.json').write_text('{"mine": {"wgmods": 1}}')
-        error = wot.urllib.error.HTTPError('', code, 'no', None, None)
+        error = wot.urllib.error.HTTPError('', code, 'no', None, io.BytesIO())
         self.addCleanup(error.close)
         return mock.patch.multiple(wot, SKILL=self.root, fetch=mock.Mock(side_effect=error))
 
