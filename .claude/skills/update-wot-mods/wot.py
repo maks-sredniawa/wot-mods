@@ -136,8 +136,8 @@ def wg_versions(mod_id):
     return [(one['version'], one['game_version']['version']) for one in fetch('%s/api/mods/%d/' % (SITE, mod_id))['versions']]
 
 
-def pinned(slug, name):
-    text = (REPO / 'mods' / slug / 'bundle.sh').read_text(encoding='utf-8')
+def pinned(script, name):
+    text = (REPO / script).read_text(encoding='utf-8')
     return re.search(name + r'_VERSION="([^"]+)"', text).group(1)
 
 
@@ -164,9 +164,9 @@ def cmd_status(_args):
             state += '   listed: ' + ', '.join('%s for %s' % pair for pair in versions[:3])
         print('%-22s %-8s %-13s WG Mods %s' % (slug, meta(slug, 'version'), installed_state(slug), state))
     print('OpenWG Gameface: pinned %s, latest %s' % (
-        pinned('battle-profit', 'GAMEFACE'), tried(lambda: fetch(GAMEFACE_RELEASES)[0]['tag_name'].lstrip('v'))))
+        pinned('openwg-gameface.sh', 'GAMEFACE'), tried(lambda: fetch(GAMEFACE_RELEASES)[0]['tag_name'].lstrip('v'))))
     print('GUIFlash:        pinned %s, latest %s' % (
-        pinned('gunner-hud', 'GUIFLASH'), tried(lambda: fetch(GUIFLASH_RELEASES)['tag_name'].lstrip('v'))))
+        pinned('mods/gunner-hud/bundle.sh', 'GUIFLASH'), tried(lambda: fetch(GUIFLASH_RELEASES)['tag_name'].lstrip('v'))))
 
 
 def cmd_check(_args):

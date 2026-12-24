@@ -11,6 +11,8 @@ It only shows information. It never demounts, buys or moves equipment. It works 
 
 ## Install
 
+From [WG Mods](https://wgmods.net/), the download is a zip that includes OpenWG Gameface: extract it into your `World_of_Tanks` folder. From a GitHub release:
+
 1. Install [OpenWG Gameface](https://gitlab.com/openwg/wot.gameface), which draws the text on the cards. Most modpacks include it.
 2. Copy `maksforge.equipment_finder_<version>.wotmod` into `World_of_Tanks/mods/<game version>/`.
 
