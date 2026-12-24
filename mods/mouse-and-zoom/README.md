@@ -34,8 +34,11 @@ From the top of the repository, with `zip` and Python 2.7, the game's script run
 
 ```sh
 ./build.sh mouse-and-zoom                       # dist/maksforge.mouse_and_zoom_<version>.wotmod
+mods/mouse-and-zoom/bundle.sh 2.4.2.2         # the same with OpenWG Gameface, as a zip for that game version
 ./test.sh mouse-and-zoom
 ```
+
+To bundle an already released file instead of a fresh build, pass its path as the second argument of `bundle.sh`.
 
 ## Release
 
