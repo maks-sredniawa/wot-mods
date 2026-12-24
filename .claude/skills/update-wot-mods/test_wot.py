@@ -245,6 +245,23 @@ class CheckTest(unittest.TestCase):
         self.assertIn('mine NOT IN mods.json', out.getvalue())
         self.assertEqual(json.loads((wot.STAGE / 'plan.json').read_text()), [])
 
+    def answering(self, code):
+        (self.root / 'mods.json').write_text('{"mine": {"wgmods": 1}}')
+        error = wot.urllib.error.HTTPError('', code, 'no', None, io.BytesIO())
+        self.addCleanup(error.close)
+        return mock.patch.multiple(wot, SKILL=self.root, fetch=mock.Mock(side_effect=error))
+
+    def test_a_mod_still_in_its_first_review_is_named_and_skipped(self):
+        out = io.StringIO()
+        with self.answering(404), contextlib.redirect_stdout(out):
+            wot.cmd_stage(mock.Mock(mods=[], notes=None))
+        self.assertIn('mine skipped, WG Mods not public yet', out.getvalue())
+        self.assertEqual(json.loads((wot.STAGE / 'plan.json').read_text()), [])
+
+    def test_stage_stops_when_the_site_itself_fails(self):
+        with self.answering(500), self.assertRaises(wot.urllib.error.HTTPError):
+            wot.cmd_stage(mock.Mock(mods=[], notes=None))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -132,8 +133,18 @@ def compare(old, new):
     return verdict, lines + changed + nearby
 
 
+NOT_PUBLIC = 'not public yet, its first version is still in review'
+
+
 def wg_versions(mod_id):
-    return [(one['version'], one['game_version']['version']) for one in fetch('%s/api/mods/%d/' % (SITE, mod_id))['versions']]
+    """The published versions, or None while the mod itself is not public yet."""
+    try:
+        page = fetch('%s/api/mods/%d/' % (SITE, mod_id))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+    return [(one['version'], one['game_version']['version']) for one in page['versions']]
 
 
 def pinned(script, name):
@@ -157,7 +168,9 @@ def cmd_status(_args):
             print('%-22s %-8s %-13s NOT IN mods.json' % (slug, meta(slug, 'version'), installed_state(slug)))
             continue
         versions = tried(lambda: wg_versions(listed[slug]['wgmods']))
-        if isinstance(versions, str):
+        if versions is None:
+            state = NOT_PUBLIC
+        elif isinstance(versions, str):
             state = versions
         else:
             state = 'up to date' if (meta(slug, 'version'), game) in versions else 'NEEDS %s' % game
@@ -305,7 +318,11 @@ def cmd_stage(args):
             print('%s NOT IN mods.json' % slug)
             continue
         version = meta(slug, 'version')
-        if (version, game) in wg_versions(listed[slug]['wgmods']):
+        versions = wg_versions(listed[slug]['wgmods'])
+        if versions is None:
+            print('%s skipped, WG Mods %s' % (slug, NOT_PUBLIC))
+            continue
+        if (version, game) in versions:
             print('%s %s is already listed for %s' % (slug, version, game))
             continue
         packed = released(slug, STAGE)
