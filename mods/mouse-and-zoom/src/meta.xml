@@ -1,0 +1,6 @@
+<root>
+	<id>maksforge.mouse_and_zoom</id>
+	<version>0.1.0</version>
+	<name>Mouse and Zoom</name>
+	<description>Sets mouse sensitivity as exact numbers and lets you choose your own sniper zoom steps.</description>
+</root>
