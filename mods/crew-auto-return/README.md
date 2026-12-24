@@ -5,7 +5,7 @@ A World of Tanks mod that turns on the game's own crew *Auto Return* for all you
 - **All tanks at once:** when you enter the garage, the mod turns the switch on wherever it is off, one tank after another, and then says for how many.
 - **New tanks too:** a tank gets it after its first battle, because until then the game has no crew to bring back.
 - **You have the last word:** turn Auto Return off on a tank yourself and the mod leaves that tank alone. The first time the mod runs it can't know which tanks you had off on purpose, so it turns those on as well.
-- **Left out:** tanks with a permanent crew, event and Steel Hunter tanks, and rented tanks whose time is over. A tank in battle waits until it is back.
+- **Left out:** tanks with a permanent crew, event and Steel Hunter tanks, rented tanks whose time is over, and the nation of a two-nation tank you are not using. A tank in battle waits until it is back.
 
 ## What Auto Return does
 
@@ -28,7 +28,7 @@ To switch it on and off in the garage, also install [Mod Menu](https://github.co
 
 Open the mod settings in the garage and use the switch of *Crew Auto Return*. Switching it off also turns Auto Return off again on the tanks where the mod turned it on.
 
-**Before you uninstall:** the game keeps the switches on your account, so they stay on without the mod. To undo them, switch the mod off first, wait for its message in the garage, then delete the file.
+**Before you uninstall:** the game keeps the switches on your account, so they stay on without the mod. To undo them, switch the mod off first, wait for its message in the garage, then delete the file. The message comes only if the mod had turned Auto Return on somewhere.
 
 The switch is also in `mods/configs/maksforge.crew_auto_return/config.json`, which the mod writes the first time the client starts. Restart the client after editing it:
 

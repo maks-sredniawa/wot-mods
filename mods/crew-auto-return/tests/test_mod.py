@@ -73,7 +73,8 @@ class TurnOnTest(ModTest):
 
     def test_leaves_out_tanks_the_game_would_refuse(self):
         self.play([Tank(1, isCrewLocked=True), Tank(2, isLocked=True), Tank(3, rentalIsOver=True),
-                   Tank(4, isOnlyForEventBattles=True), Tank(5, isOnlyForBattleRoyaleBattles=True)])
+                   Tank(4, isOnlyForEventBattles=True), Tank(5, isOnlyForBattleRoyaleBattles=True),
+                   Tank(6, activeInNationGroup=False)])
         self.assertEqual(self.game.requests, [])
 
     def test_tank_back_from_battle_is_done_on_the_next_sync(self):
@@ -183,15 +184,24 @@ class TroubleTest(ModTest):
         self.game.enter_garage()
         self.assertEqual((len(self.game.requests), self.game.messages), (3, []))
 
-    def test_lost_answer_does_not_stop_the_next_visit(self):
-        self.start([Tank(1)])
-        self.game.lose_answers = True
+    def test_tanks_always_refused_do_not_hold_up_the_rest(self):
+        tanks = [Tank(number) for number in range(1, 9)]
+        self.start(tanks)
+        self.game.refuse = {1, 2, 3}
+        for _ in range(3):
+            self.game.enter_garage()
+        self.assertEqual([tank.intCD for tank in tanks if tank.on], [4, 5, 6, 7, 8])
+
+    def test_refused_tanks_take_turns(self):
+        tanks = [Tank(number) for number in range(1, 5)]
+        self.start(tanks)
+        self.game.refuse = {1, 2, 3, 4}
         self.game.enter_garage()
-        self.game.sync()
-        self.assertEqual(self.game.requests, [(1, True)])
-        self.game.lose_answers = False
         self.game.enter_garage()
-        self.assertEqual(self.game.requests, [(1, True), (1, True)])
+        self.game.refuse = {1, 2, 3}
+        self.game.enter_garage()
+        self.game.enter_garage()
+        self.assertTrue(tanks[3].on)
 
     def test_unreadable_memory_changes_nothing_and_is_kept(self):
         self.write(TANKS_PATH, '{not json')
@@ -200,6 +210,15 @@ class TroubleTest(ModTest):
         self.assertEqual((self.game.requests, self.game.log.exceptions), ([], 1))
         with open(TANKS_PATH) as f:
             self.assertEqual(f.read(), '{not json')
+
+    def test_nothing_is_asked_when_it_cannot_be_remembered(self):
+        os.makedirs(TANKS_PATH + '.new')
+        self.play([Tank(1)])
+        self.game.sync()
+        self.assertEqual((self.game.requests, self.game.log.exceptions), ([], 1))
+        os.rmdir(TANKS_PATH + '.new')
+        self.game.enter_garage()
+        self.assertEqual(self.game.requests, [(1, True)])
 
     def test_broken_config_falls_back_to_defaults(self):
         self.write(CONFIG_PATH, '{not json')
@@ -210,6 +229,127 @@ class TroubleTest(ModTest):
         self.start()
         self.mod.fini()
         self.assertEqual((self.game.synced.handlers, self.game.show_garage.handlers), ([], []))
+
+
+class CutOffTest(ModTest):
+    """A battle or the end of the client cuts off a request, which the server may have applied or not."""
+
+    def start_asking(self, tank, value):
+        self.start([tank], enabled=True)
+        if value:
+            self.game.hold_answers = True
+            self.game.enter_garage()
+        else:
+            self.game.enter_garage()
+            self.game.hold_answers = True
+            self.switch(False)
+        self.assertEqual(self.game.requests[-1], (tank.intCD, value))
+
+    def cut_off(self, tank, value, applied):
+        self.start_asking(tank, value)
+        self.game.enter_battle(applied)
+        self.assertEqual(tank.on, value == applied)
+        self.game.hold_answers = False
+        self.game.enter_garage()
+
+    def test_turning_on_is_still_the_mods_work(self):
+        for applied in (True, False):
+            tank = Tank(int(applied))
+            self.cut_off(tank, True, applied)
+            self.assertTrue(tank.on)
+            self.assertEqual(len(self.game.requests), 1 if applied else 2)
+            self.switch(False)
+            self.assertFalse(tank.on)
+            self.switch(True)
+            self.assertTrue(tank.on)
+
+    def test_turning_off_is_still_the_mods_work(self):
+        for applied in (True, False):
+            tank = Tank(int(applied))
+            self.cut_off(tank, False, applied)
+            self.assertFalse(tank.on)
+            self.assertEqual(len(self.game.requests), 2 if applied else 3)
+            self.switch(True)
+            self.assertTrue(tank.on)
+            self.switch(False)
+            self.assertFalse(tank.on)
+
+    def test_client_that_died_while_asking(self):
+        for applied in (True, False):
+            tank = Tank(int(applied))
+            self.start_asking(tank, True)
+            tank.on = applied
+            self.play([tank])
+            self.assertTrue(tank.on)
+            self.switch(False)
+            self.assertFalse(tank.on)
+
+    def test_mod_switched_while_a_request_is_pending(self):
+        for value in (True, False):
+            tank = Tank(int(value))
+            self.start_asking(tank, value)
+            self.switch(not value)
+            self.game.hold_answers = False
+            self.game.answer()
+            self.game.run_timers()
+            self.assertEqual(tank.on, not value)
+            self.switch(value)
+            self.assertEqual(tank.on, value)
+
+    def test_mod_switched_during_the_battle_that_cut_the_request_off(self):
+        for value in (True, False):
+            for applied in (True, False):
+                tank = Tank(2 * value + applied)
+                self.start_asking(tank, value)
+                self.game.enter_battle(applied)
+                self.switch(not value)
+                self.game.hold_answers = False
+                self.game.enter_garage()
+                self.assertEqual(tank.on, not value)
+                self.switch(value)
+                self.assertEqual(tank.on, value)
+
+
+class SavingTest(ModTest):
+
+    def setUp(self):
+        super(SavingTest, self).setUp()
+        self.rename = os.rename
+        os.rename = self.rename_as_on_windows
+
+    def tearDown(self):
+        os.rename = self.rename
+        super(SavingTest, self).tearDown()
+
+    def rename_as_on_windows(self, source, target):
+        if os.path.exists(target):
+            raise OSError('the file exists')
+        self.rename(source, target)
+
+    def test_leaves_only_the_two_files(self):
+        self.play([Tank(1), Tank(2)])
+        self.switch(False)
+        self.assertEqual(sorted(os.listdir(CONFIG_DIR)), ['config.json', 'tanks.json'])
+        self.assertEqual(self.game.log.exceptions, 0)
+
+    def test_client_that_died_while_saving_loses_nothing(self):
+        tank = Tank(1)
+        self.play([tank])
+        self.rename(TANKS_PATH, TANKS_PATH + '.old')
+        self.write(TANKS_PATH + '.new', '{"500"')
+        self.play([tank])
+        self.switch(False)
+        self.assertFalse(tank.on)
+        self.assertEqual(sorted(os.listdir(CONFIG_DIR)), ['config.json', 'tanks.json'])
+
+    def test_old_file_left_beside_the_new_one_is_ignored(self):
+        tank = Tank(1)
+        self.play([tank])
+        self.write(TANKS_PATH + '.old', '{}')
+        self.play([tank])
+        self.switch(False)
+        self.assertFalse(tank.on)
+        self.assertEqual(sorted(os.listdir(CONFIG_DIR)), ['config.json', 'tanks.json'])
 
 
 class SettingsPageTest(ModTest):

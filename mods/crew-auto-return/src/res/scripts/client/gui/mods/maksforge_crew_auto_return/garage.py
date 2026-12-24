@@ -22,8 +22,8 @@ _state = {}
 def install(enabled):
     if _state:
         return
-    _state.update(enabled=enabled, visit=0, scheduled=False, busy=False, account=None, switches=None, refused=set(),
-                  done={True: [], False: []})
+    _state.update(enabled=enabled, visit=0, scheduled=False, busy=False, account=None, switches=None, refused=[],
+                  refusals=0, done={True: [], False: []})
     _items_cache().onSyncCompleted += _on_sync
     g_playerEvents.onAccountShowGUI += _on_garage
 
@@ -37,14 +37,14 @@ def uninstall():
 
 
 def switch(enabled):
-    _state['enabled'] = enabled
-    _state['refused'].clear()
+    _state.update(enabled=enabled, refusals=0)
     _schedule()
 
 
 def _on_garage(*_):
-    # An answer to a request sent before a battle may never come, so each visit starts afresh.
-    _state.update(visit=_state['visit'] + 1, scheduled=False, busy=False, account=None, switches=None, refused=set())
+    # The client answers a request cut off by a battle as failed, though the server may have applied it.
+    # Fresh switches settle it from what the garage shows now.
+    _state.update(visit=_state['visit'] + 1, scheduled=False, busy=False, account=None, switches=None, refusals=0)
     _schedule()
 
 
@@ -74,19 +74,35 @@ def _step(visit):
         tanks = cache.items.getVehicles(REQ_CRITERIA.INVENTORY).values()
         if not tanks:
             return
-        switches = _switches()
-        if switches.observe(tanks):
-            config.save_tanks(_state['account'], switches.known)
-        wanted = [tank for tank in switches.wanted(tanks, _state['enabled']) if tank.intCD not in _state['refused']]
-        if wanted and len(_state['refused']) < MOST_REFUSALS:
+        tank = _next_tank(tanks)
+        if tank is not None:
             _state['busy'] = True
-            _ask(wanted[0], _state['enabled'], visit)
+            _ask(tank, _state['enabled'], visit)
         else:
             _report()
     except Exception:
         # Staying busy stops the mod until the next garage visit, rather than failing on every sync.
         _state['busy'] = True
         LOG_CURRENT_EXCEPTION()
+
+
+def _next_tank(tanks):
+    """The tank to ask for now, already saved as being changed, or None."""
+    switches = _switches()
+    learned = switches.observe(tanks)
+    wanted = switches.wanted(tanks, _state['enabled']) if _state['refusals'] < MOST_REFUSALS else []
+    tank = min(wanted, key=_last_refused) if wanted else None
+    if tank is not None:
+        switches.turning(tank.intCD, _state['enabled'])
+    if learned or tank is not None:
+        config.save_tanks(_state['account'], switches.known)
+    return tank
+
+
+def _last_refused(tank):
+    """Sorts tanks never refused first, then the one refused longest ago."""
+    refused = _state['refused']
+    return refused.index(tank.intCD) if tank.intCD in refused else -1
 
 
 def _switches():
@@ -107,13 +123,14 @@ def _ask(tank, is_on, visit):
 
 
 def _on_answer(tank, is_on, success):
+    if tank.intCD in _state['refused']:
+        _state['refused'].remove(tank.intCD)
     if success:
-        _state['switches'].changed(tank.intCD, is_on)
-        config.save_tanks(_state['account'], _state['switches'].known)
         _state['done'][is_on].append(tank.shortUserName)
     else:
-        _state['refused'].add(tank.intCD)
-        LOG_NOTE(LOG_PREFIX, 'the game refused to change', tank.name)
+        _state['refused'].append(tank.intCD)
+        _state['refusals'] += 1
+        LOG_NOTE(LOG_PREFIX, 'the game did not confirm the change for', tank.name)
     _later(PAUSE_SECONDS)
 
 

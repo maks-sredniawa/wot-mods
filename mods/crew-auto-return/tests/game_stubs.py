@@ -46,6 +46,7 @@ class Tank(object):
         self.on = on
         self.lastCrew = [1, 2, 3] if fought else None
         self.isCrewLocked = self.isLocked = self.rentalIsOver = False
+        self.activeInNationGroup = True
         self.isOnlyForEventBattles = self.isOnlyForBattleRoyaleBattles = False
         for flag, value in flags.items():
             assert hasattr(self, flag)
@@ -108,7 +109,8 @@ class Game(object):
         self.messages = []
         self.timers = []
         self.refuse = set()
-        self.lose_answers = False
+        self.hold_answers = False
+        self.unanswered = []
         self.late_data = []
         self.hold_data = False
         self.in_garage = True
@@ -128,14 +130,9 @@ class Game(object):
 
             def send(self, callback):
                 game.requests.append((self.tank.intCD, self.value))
-                if game.lose_answers:
-                    return
-                success = self.tank.intCD not in game.refuse
-                if success:
-                    game.late_data.append((self.tank, self.value))
-                    if not game.hold_data:
-                        game.deliver_data()
-                callback(type('Result', (), {'success': success})())
+                game.unanswered.append((self.tank, self.value, callback))
+                if not game.hold_answers:
+                    game.answer()
 
         cache = type('ItemsCache', (), {'onSyncCompleted': self.synced, 'items': self, 'isSynced': lambda _: True})()
         module('debug_utils', LOG_NOTE=self.log.note, LOG_CURRENT_EXCEPTION=self.log.exception)
@@ -161,6 +158,25 @@ class Game(object):
     def getVehicles(self, criteria):
         assert criteria is IN_INVENTORY
         return dict((tank.intCD, tank) for tank in self.tanks)
+
+    def answer(self):
+        tank, value, callback = self.unanswered.pop(0)
+        success = tank.intCD not in self.refuse
+        if success:
+            self.late_data.append((tank, value))
+            if not self.hold_data:
+                self.deliver_data()
+        callback(type('Result', (), {'success': success})())
+
+    def enter_battle(self, applied):
+        """The client answers what is still pending as failed, whether or not the server got to it."""
+        self.in_garage = False
+        for tank, value, callback in self.unanswered:
+            if applied:
+                tank.on = value
+            callback(type('Result', (), {'success': False})())
+        self.unanswered = []
+        self.run_timers()
 
     def deliver_data(self):
         for tank, value in self.late_data:
