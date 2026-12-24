@@ -9,6 +9,7 @@ Free mods for World of Tanks, each installed on its own.
 | [Garage Filter Extras](mods/garage-filter-extras/) | Hides rented tanks from the garage and can show only tanks that are not premium |
 | [Equipment Finder](mods/equipment-finder/) | Shows on each equipment card which of your other tanks carry that piece when the depot has none |
 | [Mouse and Zoom](mods/mouse-and-zoom/) | Sets mouse sensitivity as exact numbers and lets you choose your own sniper zoom steps |
+| [Crew Auto Return](mods/crew-auto-return/) | Turns on the game's own crew Auto Return for all your tanks, and for new ones after their first battle |
 | [Ping Distance](mods/ping-distance/) | Keeps the distance visible on map position pings, not only while aiming at them |
 
 Download a mod from the [releases](https://github.com/maks-sredniawa/wot-mods/releases); its page above says how to install it and what else it needs.
