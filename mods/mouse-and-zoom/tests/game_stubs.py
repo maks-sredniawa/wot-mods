@@ -484,11 +484,21 @@ class Game(object):
             def _dispose(self):
                 pass
 
+        class GameInputMgr(object):
+
+            def handleGlobalKeyEvent(self, keyCode, eventType):
+                if keyCode == 27:
+                    game.show_garage_menu()
+
+        game = self
         self.menu, self.garage_menu, self.settings_window = IngameMenu, LobbyMenu, SettingsWindow
+        self.garage_menus, self.garage_keys = [], GameInputMgr()
         self.untouched = [(owner, name, owner.__dict__[name]) for owner, name in (
             (IngameMenu, '_populate'), (IngameMenu, '_dispose'), (IngameMenu, '_doLeaveArena'),
             (LobbyMenu, '_populate'), (LobbyMenu, '_dispose'), (LobbyMenu, 'logoffClick'), (LobbyMenu, 'quitClick'),
-            (SettingsWindow, '_populate'), (SettingsWindow, '_dispose'))]
+            (SettingsWindow, '_populate'), (SettingsWindow, '_dispose'), (GameInputMgr, 'handleGlobalKeyEvent'))]
+        module('gui.Scaleform.managers').__path__ = []
+        module('gui.Scaleform.managers.GameInputMgr', GameInputMgr=GameInputMgr, _KEY_ESCAPE=27)
         module('gui.Scaleform.daapi.view.battle.shared.ingame_menu', IngameMenu=IngameMenu)
         module('gui.Scaleform.daapi.view.lobby').__path__ = []
         module('gui.Scaleform.daapi.view.lobby.LobbyMenu', LobbyMenu=LobbyMenu)
@@ -498,6 +508,18 @@ class Game(object):
 
     def windows(self):
         return WindowImpl.opened
+
+    def show_garage_menu(self):
+        """Like the game, it opens no second menu while one is open."""
+        if not self.garage_menus or hasattr(self.garage_menus[-1], 'disposed'):
+            self.garage_menus.append(self.garage_menu())
+            self.garage_menus[-1]._populate()
+
+    def press_escape_in_garage(self, arrives_after=0.03):
+        """The garage hears of the key from Scaleform, some frames after BigWorld's own handlers."""
+        self.press('ESC')
+        self.clock.callback(arrives_after, lambda: self.garage_keys.handleGlobalKeyEvent(27, 'keyDown'))
+        self.clock.run(0.5)
 
     def battle(self, sight='sniper'):
         self.player = Avatar(sight)

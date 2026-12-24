@@ -371,8 +371,29 @@ class MenuWindowTest(ModTest):
         self.assertEqual((self.game.api.shown['arcade'], self.game.api.shown['zoomSteps']), (0.5, '2, 30'))
         self.assertEqual(self.scrolled(self.game.sniper()), [2, 30])
         self.game.press('ESC')
-        self.game.clock.run(0.1)
+        self.game.clock.run(0.5)
         self.assertEqual((self.game.windows(), menu.disposed, self.game.log.exceptions), ([], True, 0))
+
+    def test_escape_opens_and_closes_the_garage_menu_in_turn(self):
+        self.start()
+        self.game.player = game_stubs.Account()
+        for arrives_after in (0.0, 0.03, 0.15):
+            del self.game.garage_menus[:]
+            for press in range(1, 5):
+                self.game.press_escape_in_garage(arrives_after)
+                is_open = press % 2 == 1
+                self.assertEqual(len(self.game.garage_menus), (press + 1) // 2)
+                self.assertEqual(hasattr(self.game.garage_menus[-1], 'disposed'), not is_open)
+                self.assertEqual(len(self.game.windows()), int(is_open))
+        self.assertEqual((self.game.log.errors, self.game.log.exceptions), ([], 0))
+
+    def test_escape_in_the_garage_is_the_games_without_the_window(self):
+        self.start(config={'enabled': False})
+        self.game.player = game_stubs.Account()
+        self.game.press_escape_in_garage()
+        self.game.press_escape_in_garage()
+        self.assertEqual((len(self.game.garage_menus), self.game.windows()), (1, []))
+        self.assertFalse(hasattr(self.game.garage_menus[0], 'disposed'))
 
     def test_makes_room_for_the_questions_before_leaving_the_garage(self):
         self.start()
