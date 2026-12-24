@@ -1,0 +1,6 @@
+<root>
+	<id>maksforge.equipment_finder</id>
+	<version>0.1.0</version>
+	<name>Equipment Finder</name>
+	<description>Shows on each equipment card which of your other tanks carry that piece when the depot has none.</description>
+</root>
