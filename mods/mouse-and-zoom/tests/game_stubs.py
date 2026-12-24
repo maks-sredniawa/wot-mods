@@ -115,7 +115,6 @@ class SettingsApi(object):
 
 
 class FovExtended(object):
-    projection = type('Projection', (), {'fov': 1.0})()
     actualDefaultVerticalFov = 1.05
     horizontalFov = 95
 
@@ -424,7 +423,7 @@ class Game(object):
             'clampFov': FovExtended.__dict__['clampFov'], 'actualDefaultVerticalFov': 1.05, 'horizontalFov': 95.0,
             'instance': classmethod(lambda owner: owner())})
         module('AvatarInputHandler.cameras', FovExtended=self.view)
-        module('BigWorld', projection=lambda: FovExtended.projection, camera=lambda: self.sniper.shared['active'], player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
+        module('BigWorld', camera=lambda: self.sniper.shared['active'], player=lambda: self.player, callback=self.clock.callback, cancelCallback=self.clock.cancel)
         sys.modules['gui'].InputHandler = module('gui.InputHandler', g_instance=self.keys)
         module('messenger').__path__ = []
         sys.modules['messenger'].MessengerEntry = module(

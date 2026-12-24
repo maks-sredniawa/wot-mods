@@ -442,16 +442,16 @@ class MenuWindowTest(ModTest):
         self.game.player.inputHandler.ctrls['arty'].camera = object()
         shown = json.loads(self.model().values[0])['zoom']
         self.assertEqual((shown['on'], shown['steps'], shown['most']), (False, GAME_ZOOMS, 20))
-        self.model().onZoom({'on': True, 'steps': '2, 4, 8, 16, 25, 30, 60'})
+        self.model().onZoom({'on': True, 'steps': '2, 4, 8, 16, 25, 30, 50'})
         for used in (camera, twin):
-            self.assertEqual(self.scrolled(used), [2, 4, 8, 16, 25, 30, 60])
+            self.assertEqual(self.scrolled(used), [2, 4, 8, 16, 25, 30, 50])
             self.assertEqual(used.shake(), 0.2)
-        self.model().onZoom({'on': True, 'steps': '2, 4, 8, 16, 25, 60'})
+        self.model().onZoom({'on': True, 'steps': '2, 4, 8, 16, 25, 50'})
         self.look_at(camera, 4)
         self.assertEqual(camera.shake(), 0.5)
-        self.assertEqual((self.config()['custom_zoom'], self.config()['zoom_steps']), (True, [2, 4, 8, 16, 25, 60]))
-        self.assertEqual(self.game.api.shown['zoomSteps'], '2, 4, 8, 16, 25, 60')
-        self.model().onZoom({'on': False, 'steps': '2, 4, 8, 16, 25, 60'})
+        self.assertEqual((self.config()['custom_zoom'], self.config()['zoom_steps']), (True, [2, 4, 8, 16, 25, 50]))
+        self.assertEqual(self.game.api.shown['zoomSteps'], '2, 4, 8, 16, 25, 50')
+        self.model().onZoom({'on': False, 'steps': '2, 4, 8, 16, 25, 50'})
         self.assertEqual((self.scrolled(camera), camera.shake(), self.game.log.exceptions), (GAME_ZOOMS, 0.2, 0))
 
     def test_escape_closes_the_menu_only_after_the_game_has_seen_the_key(self):
@@ -520,80 +520,52 @@ class ZoomTest(ModTest):
 
     def test_own_steps_replace_the_games_from_the_next_battle(self):
         self.start()
-        self.game.api.apply(customZoom=True, zoomSteps='10, 2.5; x25 100')
-        self.assertEqual(self.scrolled(self.game.sniper()), [2.5, 10, 25, 100])
-        self.assertEqual(self.config()['zoom_steps'], [2.5, 10, 25, 100])
+        self.game.api.apply(customZoom=True, zoomSteps='10, 2.5; x25 50')
+        self.assertEqual(self.scrolled(self.game.sniper()), [2.5, 10, 25, 50])
+        self.assertEqual(self.config()['zoom_steps'], [2.5, 10, 25, 50])
 
     def test_steps_switched_on_after_the_game_read_its_own_work_in_the_next_battle(self):
         self.start()
         self.game.sniper()
         self.game.api.apply(customZoom=True, zoomSteps='2, 4, 16, 25, 50')
         self.assertEqual(self.scrolled(self.game.sniper()), [2, 4, 16, 25, 50])
-        self.game.api.apply(zoomSteps='3, 60')
-        self.assertEqual(self.scrolled(self.game.sniper()), [3, 60])
+        self.game.api.apply(zoomSteps='3, 40')
+        self.assertEqual(self.scrolled(self.game.sniper()), [3, 40])
         self.game.api.apply(customZoom=False)
         camera = self.game.sniper()
         self.assertEqual(camera._cfg['zoom'], 25)
         self.assertEqual(camera.shake(), 0.2)
         self.assertEqual(self.scrolled(camera), GAME_ZOOMS)
 
-    def test_high_steps_get_past_the_games_narrowest_view(self):
-        self.start({'custom_zoom': True, 'zoom_steps': [2, 50, 100]})
-        game = game_stubs.FovExtended.clampFov
-        self.assertEqual([self.game.view.clampFov(1.05 / step) for step in (50, 100, 1000)], [1.05 / 50, 1.05 / 100, 0.005])
-        self.assertEqual((self.game.view.clampFov(9), game(1.05 / 100)), (3.12, 0.017))
-        self.game.clock.run(1)
-        self.assertEqual(self.game.log.exceptions, 0)
-        self.game.api.apply(customZoom=False)
-        self.assertEqual(self.game.view.clampFov(1.05 / 100), 0.017)
-        self.mod.fini()
-        self.assertIs(self.game.view.__dict__['clampFov'], game_stubs.FovExtended.__dict__['clampFov'])
-
-    def look(self, step, shown=None):
-        view = self.game.view.clampFov(1.05 / step)
-        game_stubs.FovExtended.projection.fov = view if shown is None else shown
-        self.game.clock.run(0.3)
-
-    def test_an_engine_limit_is_learned_and_steps_above_it_become_the_real_one(self):
-        self.start({'custom_zoom': True, 'zoom_steps': [2, 50, 90, 100]})
+    def test_a_narrow_field_of_view_lowers_the_highest_step(self):
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 30, 45, 50]})
+        self.game.view.actualDefaultVerticalFov = 0.017 * 40.5
+        self.assertEqual(self.scrolled(self.game.sniper()), [2, 30, 40])
+        self.assertEqual(self.config()['zoom_steps'], [2, 30, 45, 50])
         self.game.battle()
-        sight = type('Sight', (), {})()
-        sight.camera = self.game.sniper()
-        self.game.player.inputHandler.ctrls = {'sniper': sight}
-        self.look(50)
-        self.look(100)
-        self.assertEqual(self.config().get('narrowest_view', 0.005), 0.005)
-        self.game.view.clampFov(0.0111)
-        self.look(90, shown=0.0131)
-        self.assertEqual((self.config()['narrowest_view'], self.scrolled(sight.camera)), (0.0131, [2, 50, 80]))
-        self.assertEqual(self.config()['zoom_steps'], [2, 50, 90, 100])
         self.game.menu()._populate()
         shown = json.loads(self.game.windows()[0].content.getViewModel().values[0])['zoom']
-        self.assertEqual((shown['highest'], shown['view'], shown['steps'], shown['top']), (80, 95, [2, 50, 90, 100], 100))
+        self.assertEqual((shown['highest'], shown['view'], shown['steps'], shown['top']), (40, 95, [2, 30, 45, 50], 50))
         self.assertEqual(self.game.log.exceptions, 0)
 
-    def test_leaving_the_sight_at_once_teaches_nothing(self):
-        self.start({'custom_zoom': True, 'zoom_steps': [2, 80, 100]})
-        self.game.view.clampFov(1.05 / 100)
-        self.look(80)
-        self.game.view.clampFov(1.05 / 90)
-        self.look(1)
-        self.assertEqual(self.config().get('narrowest_view', 0.005), 0.005)
+    def test_the_games_view_limit_is_left_alone(self):
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 50]})
+        self.assertIs(self.game.view.__dict__['clampFov'], game_stubs.FovExtended.__dict__['clampFov'])
 
     def test_every_later_camera_has_a_shake_value_for_each_step(self):
-        self.start({'custom_zoom': True, 'zoom_steps': [2, 4, 8, 16, 25, 40, 60]})
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 4, 8, 16, 25, 40, 50]})
         self.game.sniper()
         camera = self.game.sniper()
-        while camera.scroll() != 60:
+        while camera.scroll() != 50:
             camera.shake()
         self.assertEqual(camera.shake(), 0.2)
 
     def test_every_step_has_a_shake_value_even_past_the_games_five(self):
-        self.start({'custom_zoom': True, 'zoom_steps': [1, 2, 3, 4, 8, 16, 25, 50, 100]})
+        self.start({'custom_zoom': True, 'zoom_steps': [1, 2, 3, 4, 8, 16, 25, 40, 50]})
         camera = self.game.sniper()
         self.look_at(camera, 1)
         values = [camera.shake()]
-        while camera.scroll() != 100:
+        while camera.scroll() != 50:
             values.append(camera.shake())
         values.append(camera.shake())
         self.assertEqual(len(values), 9)
@@ -668,29 +640,16 @@ class ZoomTest(ModTest):
         self.assertEqual(self.game.sniper(16.0)._cfg['zoom'], 16)
 
     def test_a_failing_hook_leaves_the_games_own_behaviour(self):
-        self.start({'custom_zoom': True, 'zoom_steps': [2, 50, 100]})
+        self.start({'custom_zoom': True, 'zoom_steps': [2, 25, 50]})
         camera = self.game.sniper()
         camera.increased = False
         zoom = importlib.import_module('gui.mods.maksforge_mouse_and_zoom.zoom')
-        original, highest = zoom._original, zoom.highest
-        zoom._original = zoom.highest = None
+        original, zoom._original = zoom._original, None
         try:
-            self.assertEqual(self.game.view.clampFov(1.05 / 100), 0.017)
-            self.assertEqual(self.scrolled(camera), [2, 50, 100])
+            self.assertEqual(self.scrolled(camera), [2, 25, 50])
         finally:
-            zoom._original, zoom.highest = original, highest
-        self.assertGreater(self.game.log.exceptions, 1)
-
-    def test_unusable_narrowest_view_in_the_config_counts_as_the_default(self):
-        for value in (0, -1, None, '0.005', float('inf'), float('nan'), 5, [1], False):
-            self.start({'custom_zoom': True, 'zoom_steps': [2, 100], 'narrowest_view': value})
-            self.assertEqual(self.scrolled(self.game.sniper()), [2, 100])
-            self.assertEqual((self.game.view.clampFov(0.0001), self.game.log.exceptions), (0.005, 0))
-            self.game.battle()
-            self.game.menu()._populate()
-            self.assertEqual(len(self.game.windows()), 1)
-            self.mod.fini()
-            shutil.rmtree('mods')
+            zoom._original = original
+        self.assertGreater(self.game.log.exceptions, 0)
 
     def test_remembered_zoom_moves_to_the_nearest_own_step(self):
         self.start({'custom_zoom': True, 'zoom_steps': [3, 10, 20]})
@@ -698,7 +657,7 @@ class ZoomTest(ModTest):
 
     def test_unreadable_steps_are_changed_back(self):
         self.start({'custom_zoom': True, 'zoom_steps': [3, 10]})
-        for text in ('', 'abc', '0.5, 2', '2, 101', 'nan', 'inf', ', '.join(str(step) for step in range(1, 22))):
+        for text in ('', 'abc', '0.5, 2', '2, 51', 'nan', 'inf', ', '.join(str(step) for step in range(1, 22))):
             self.game.api.apply(zoomSteps=text)
             self.assertEqual(self.game.api.shown['zoomSteps'], '3, 10')
         self.assertEqual(self.config()['zoom_steps'], [3, 10])
@@ -718,7 +677,7 @@ class InstallTest(ModTest):
 
     def test_first_start_writes_default_config(self):
         self.start()
-        self.assertEqual(self.config(), {'enabled': True, 'custom_zoom': False, 'zoom_steps': GAME_ZOOMS, 'narrowest_view': 0.005})
+        self.assertEqual(self.config(), {'enabled': True, 'custom_zoom': False, 'zoom_steps': GAME_ZOOMS})
 
     def test_nothing_is_read_before_the_garage(self):
         self.start(garage=False)

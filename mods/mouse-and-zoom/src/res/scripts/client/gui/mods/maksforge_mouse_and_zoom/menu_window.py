@@ -161,7 +161,7 @@ def _content(settings, fields):
     steps = zoom.checked(settings['zoom_steps']) or config.DEFAULTS['zoom_steps']
     return json.dumps({'sights': sights, 'zoom': {
         'on': bool(settings['custom_zoom']), 'steps': steps, 'most': zoom.MAX_STEPS, 'top': zoom.MAX_ZOOM, 'lowest': zoom.MIN_ZOOM,
-        'highest': zoom.highest(settings), 'view': zoom.field_of_view()}})
+        'highest': zoom.highest(), 'view': zoom.field_of_view()}})
 
 
 def _set(fields, name, value):
