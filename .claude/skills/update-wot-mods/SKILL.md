@@ -15,7 +15,7 @@ On a clean, freshly pulled `main`, run `wot.py status`.
 - `NOT IN mods.json`: a mod with no WG Mods page. Update it everywhere else and name it in the report.
 - `NOT INSTALLED`: an earlier run could not install it because the game was open, or the update started a new mods folder. It is on the list for this run, even when WG Mods is up to date.
 - Everything `installed` and `up to date`, and the baseline on the installed version: say so and stop.
-- A newer OpenWG Gameface or GUIFlash than the pinned one: read its release notes. If they mention the new game version, move the pin and its checksum in that mod's `bundle.sh`, in the step 3 pull request.
+- A newer OpenWG Gameface or GUIFlash than the pinned one: read its release notes. If they mention the new game version, move the pin, in the step 3 pull request: OpenWG Gameface's version, URL and checksum are in `openwg-gameface.sh` for every mod that bundles it, GUIFlash's version and checksum in `mods/gunner-hud/bundle.sh`.
 
 Done when every mod is either installed and up to date or on the list for this run.
 

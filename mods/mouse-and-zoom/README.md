@@ -11,6 +11,10 @@ The numbers are shown at two decimals. A finer value set with the game's slider 
 
 ## Install
 
+From [WG Mods](https://wgmods.net/), the download is a zip that includes OpenWG Gameface: extract it into your `World_of_Tanks` folder. Mod Menu is not in the zip. The window beside the Esc menu works without it, but the settings page and the keys in battle need it, as in step 1 below.
+
+From a GitHub release:
+
 1. Install [Mod Menu](https://github.com/Aslain/modmenu) by Aslain, or [Mods settings API](https://wgmods.net/) by izeberg, which draw the settings page. Most modpacks include one of them. The bars need Mod Menu 2.1.06 or newer; the other page shows only the numbers. Without it the zoom steps still work from the config file, but the sensitivity fields don't show.
 2. Copy `maksforge.mouse_and_zoom_<version>.wotmod` into `World_of_Tanks/mods/<game version>/`.
 
@@ -34,8 +38,11 @@ From the top of the repository, with `zip` and Python 2.7, the game's script run
 
 ```sh
 ./build.sh mouse-and-zoom                       # dist/maksforge.mouse_and_zoom_<version>.wotmod
+mods/mouse-and-zoom/bundle.sh 2.4.2.2         # the same with OpenWG Gameface, as a zip for that game version
 ./test.sh mouse-and-zoom
 ```
+
+To bundle an already released file instead of a fresh build, pass its path as the second argument of `bundle.sh`.
 
 ## Release
 

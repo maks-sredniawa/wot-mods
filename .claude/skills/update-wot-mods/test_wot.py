@@ -230,6 +230,14 @@ class CheckTest(unittest.TestCase):
             self.assertIsNone(wot.released('mine', self.root))
         self.assertIn('mine SKIPPED, no file from release mine-v1.0.0: release not found', out.getvalue())
 
+    def test_status_reports_the_versions_the_bundles_are_pinned_to(self):
+        out = io.StringIO()
+        with mock.patch.object(wot, 'REPO', Path(wot.__file__).resolve().parents[3]), \
+                mock.patch.object(wot, 'fetch', side_effect=OSError('offline')), contextlib.redirect_stdout(out):
+            wot.cmd_status(None)
+        self.assertRegex(out.getvalue(), r'OpenWG Gameface: pinned \d+\.\d+\.\d+, latest could not check')
+        self.assertRegex(out.getvalue(), r'GUIFlash:        pinned \d+\.\d+\.\d+, latest could not check')
+
     def test_stage_carries_on_past_a_mod_without_a_page(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
