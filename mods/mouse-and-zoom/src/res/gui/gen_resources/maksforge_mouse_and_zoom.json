@@ -1,0 +1,11 @@
+[
+  {
+    "type": "Layout",
+    "id": "R.mods.maksforge_mouse_and_zoom.views.SensitivityView",
+    "path": "coui://gui/gameface/mods/maksforge_mouse_and_zoom/SensitivityView/SensitivityView.html",
+    "parameters": {
+      "entrance": "SensitivityView",
+      "impl": "gameface"
+    }
+  }
+]
