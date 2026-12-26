@@ -204,7 +204,6 @@ def _show_without_costs(arena_id):
 
 
 def _event_bonus(data):
-    """Asks the game's own message formatter, which adds an event's bonus to the message's sums."""
     def bonus(currency):
         try:
             from chat_shared import SYS_MESSAGE_TYPE
