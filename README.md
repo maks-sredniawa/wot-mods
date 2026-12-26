@@ -5,7 +5,7 @@ Free mods for World of Tanks, each installed on its own.
 | Mod | What it does |
 | --- | --- |
 | [Gunner HUD](mods/gunner-hud/) | Aim timer with the dual accuracy cooldown, reload times for every shell, magazine damage, gun heat and an armor penetration estimate |
-| [Battle Profit](mods/battle-profit/) | Shows what each battle really earned after repairs, ammunition and consumables: in the garage, during the next battle and on the results screen |
+| [Battle Profit](mods/battle-profit/) | Shows what each battle really earned after repairs, ammunition and consumables, and its experience: in the garage, during the next battle and on the results screen |
 | [Garage Filter Extras](mods/garage-filter-extras/) | Hides rented tanks from the garage and can show only tanks that are not premium |
 | [Equipment Finder](mods/equipment-finder/) | Shows on each equipment card which of your other tanks carry that piece when the depot has none |
 | [Mouse and Zoom](mods/mouse-and-zoom/) | Sets mouse sensitivity as exact numbers and lets you choose your own sniper zoom steps |

@@ -16,17 +16,18 @@ CONFIG_PATH = os.path.join('mods', 'configs', 'maksforge.battle_profit', 'config
 BIG_ARENA_ID = 2374812188556224233
 
 
-def personal(credits, repair, load, equip, team=1, to_draw=0):
-    return {'credits': credits, 'creditsToDraw': to_draw, 'autoRepairCost': repair, 'autoLoadCost': load, 'autoEquipCost': equip, 'team': team}
+def personal(credits, repair, load, equip, team=1, to_draw=0, xp=0):
+    return {'credits': credits, 'creditsToDraw': to_draw, 'autoRepairCost': repair, 'autoLoadCost': load, 'autoEquipCost': equip, 'team': team,
+            'xp': xp}
 
 
 def battle(winner=1, vehicles=None):
     return {'common': {'winnerTeam': winner},
-            'personal': dict(vehicles or {55185: personal(205744, 16300, (10630, 0), (20000, 0, 0))}, avatar={'credits': 205744})}
+            'personal': dict(vehicles or {55185: personal(205744, 16300, (10630, 0), (20000, 0, 0), xp=1432)}, avatar={'credits': 205744, 'xp': 1432})}
 
 
-def message_data(arena_id=1, credits=205744, is_winner=1, tank=55185):
-    return {'arenaUniqueID': arena_id, 'credits': credits, 'isWinner': is_winner, 'playerVehicles': {tank: {}}}
+def message_data(arena_id=1, credits=205744, is_winner=1, tank=55185, xp=1432):
+    return {'arenaUniqueID': arena_id, 'credits': credits, 'xp': xp, 'isWinner': is_winner, 'playerVehicles': {tank: {}}}
 
 
 def with_later_clock(module, seconds):
@@ -84,7 +85,7 @@ class ProfitTest(ModTest):
         self.receive(message_data())
         self.assertEqual(self.content(view), {
             'id': '1', 'place': 'garage', 'seconds': 6, 'tank': 'Kolczatka', 'outcome': 'Victory',
-            'earned': 205744, 'costs': 46930, 'profit': 158814,
+            'earned': 205744, 'costs': 46930, 'profit': 158814, 'xp': 1432,
             'split': {'repair': 16300, 'ammunition': 10630, 'consumables': 20000}})
         self.assertEqual(self.game.log.exceptions, 0)
 
@@ -130,10 +131,12 @@ class ProfitTest(ModTest):
     def test_several_tanks_are_added_up(self):
         self.start()
         view = self.game.open_garage()
-        self.answer(1, battle(vehicles={67601: personal(1000, 100, (0, 0), (0, 0, 0)), 55185: personal(500, 50, (0, 0), (0, 0, 0))}))
+        self.answer(1, battle(vehicles={67601: personal(1000, 100, (0, 0), (0, 0, 0), xp=300),
+                                         55185: personal(500, 50, (0, 0), (0, 0, 0), xp=200)}))
         self.receive(message_data())
         self.assertEqual((self.content(view)['tank'], self.content(view)['profit']), ('2 tanks', 1350))
         self.assertEqual(self.content(view)['split'], {'repair': 150, 'ammunition': 0, 'consumables': 0})
+        self.assertEqual(self.content(view)['xp'], 500)
 
 
 class WaitingForCostsTest(ModTest):
@@ -146,6 +149,7 @@ class WaitingForCostsTest(ModTest):
         self.game.engine.advance(1.6)
         content = self.content(view)
         self.assertEqual((content['earned'], content['costs'], content['profit'], content['outcome']), (205744, None, None, 'Defeat'))
+        self.assertEqual(content['xp'], 1432)
 
     def test_the_same_pop_up_gets_the_profit_when_the_costs_arrive(self):
         self.start()
@@ -329,7 +333,7 @@ class DuringTheNextBattleTest(ModTest):
         self.game.engine.advance(3)
         self.assertEqual(self.content(popup), {
             'id': '1', 'place': 'battle', 'seconds': 5, 'tank': 'Kolczatka', 'outcome': 'Victory',
-            'earned': 205744, 'costs': 46930, 'profit': 158814, 'about': False})
+            'earned': 205744, 'costs': 46930, 'profit': 158814, 'xp': 1432, 'about': False})
         self.assertEqual(self.game.log.exceptions, 0)
 
     def earned_in_battle(self, credits, rewards, formatter=game_stubs.HolidayOpsFormatter()):
@@ -344,6 +348,13 @@ class DuringTheNextBattleTest(ModTest):
         self.assertEqual(self.earned_in_battle(42776, {'ho_battle': {'credits': 14751, 'xp': 505}}), 57527)
         self.assertEqual(self.game.log.exceptions, 0)
 
+    def test_an_event_bonus_counts_in_the_experience_too(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.receive(dict(message_data(xp=1400), detailedRewards={'ho_battle': {'credits': 14751, 'xp': 505}}))
+        self.game.engine.advance(3)
+        self.assertEqual(self.content(popup)['xp'], 1905)
+
     def test_a_mission_reward_already_in_the_message_is_not_added_twice(self):
         rewards = {'ho_battle': {'credits': 11875}, 'daily mission': {'credits': 40000}}
         self.assertEqual(self.earned_in_battle(74438, rewards), 86313)
@@ -355,7 +366,7 @@ class DuringTheNextBattleTest(ModTest):
 
     def test_a_game_without_that_formatter_still_gets_the_pop_up(self):
         self.assertEqual(self.earned_in_battle(1000, {}, None), 1000)
-        self.assertEqual(self.game.log.exceptions, 1)
+        self.assertEqual(self.game.log.exceptions, 2)
 
     def test_payments_that_failed_do_not_count(self):
         self.start()

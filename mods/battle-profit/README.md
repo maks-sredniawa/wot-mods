@@ -2,13 +2,14 @@
 
 A World of Tanks mod that shows the real credit profit of each battle, after repairs, ammunition and consumables: in the garage, during the next battle and on the results screen.
 
-- **In the garage**, a small pop-up slides in beside the game's own notifications and adds the battle up like the game's financial report: what you earned, then repair, ammunition and consumables, then the profit or loss. A battle whose profit you have already seen on the results screen doesn't pop up again.
-- **During the next battle**, when the one you left early ends, a smaller one fades in under your team list for a few seconds. It replaces the game's own notice, which shows only the credits earned.
-- **On the results screen**, the big credits number is the profit (or the loss, and says which), with what you earned and what it cost below it.
+- **In the garage**, a small pop-up slides in beside the game's own notifications and adds the battle up like the game's financial report: what you earned, then repair, ammunition and consumables, then the profit or loss, and below it the experience. A battle whose profit you have already seen on the results screen doesn't pop up again.
+- **During the next battle**, when the one you left early ends, a smaller one fades in under your team list for a few seconds, with the profit and the experience. It replaces the game's own notice, which shows only the credits earned.
+- **On the results screen**, the big credits number is the profit (or the loss, and says which), with what you earned and what it cost below it. The game shows the experience there itself.
 
 How it counts:
 
 - **Profit** is the credits earned minus automatic repair, ammunition and consumables, the same sum as the total in the game's own battle report. Gold and bonds are not counted, nor are directives that are bought again automatically.
+- **Experience** is the battle's total, the same number as in the game's own battle message and report, with every bonus in it.
 - **Several battles** show one after another. A battle that ends while you are already in the next one shows again, with the exact profit, when you are back in the garage.
 - **Bonuses** all count: premium, personal and clan reserves, events such as Holiday Ops, and credits from missions.
 - **Costs during a battle:** the game hands out the exact results only in the garage. Until then the mod adds up the repair, ammunition and consumables payments the game reports. When it reports none, the pop-up says *about* and uses the average of your last ten battles in that tank, kept in `mods/configs/maksforge.battle_profit/costs.json`.
