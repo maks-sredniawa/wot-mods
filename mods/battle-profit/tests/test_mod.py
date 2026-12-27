@@ -654,10 +654,24 @@ class GameNoticeTest(ModTest):
         self.assertEqual(self.game.notices, [first, second])
         late = self.notice(3)
         self.assertEqual(self.game.notices, [first, second, late])
+        self.game.engine.advance(6)
+        self.assertEqual(self.game.notices, [first, second, late])
         self.leave(screen)
         self.load_battle()
         self.game.engine.advance(200)
         self.assertEqual((self.game.notices, self.game.log.exceptions), ([first, second, late], 0))
+
+    def test_a_notice_that_fails_while_leaving_does_not_lose_the_next_one(self):
+        def fail():
+            raise ValueError('the notice failed')
+
+        self.start()
+        self.load_battle()
+        importlib.import_module('gui.mods.maksforge_battle_profit.results')._popups['battle'].hold_notice(1, fail)
+        self.game.engine.advance(1)
+        second = self.notice(2)
+        self.game.leaving_battle()
+        self.assertEqual((self.game.notices, self.game.log.exceptions), ([second], 1))
 
     def test_leaving_after_the_pop_up_appeared_does_not_bring_the_notice_back(self):
         self.start()
@@ -855,7 +869,8 @@ class StartTest(ModTest):
     def test_fini_unsubscribes(self):
         self.start()
         self.mod.fini()
-        self.assertEqual((self.game.messages.handlers, self.game.lobby_left.handlers, self.game.bus.listeners), ([], [], []))
+        self.assertEqual((self.game.messages.handlers, self.game.lobby_left.handlers, self.game.leaving_battle.handlers,
+                          self.game.bus.listeners), ([], [], [], []))
 
 
 if __name__ == '__main__':
