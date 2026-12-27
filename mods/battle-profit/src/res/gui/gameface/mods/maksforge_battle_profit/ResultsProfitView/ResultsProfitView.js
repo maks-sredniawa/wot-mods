@@ -4,6 +4,7 @@ const MODEL_NAME = "maksforge_battle_profit.ResultsProfitView";
 const ROW = '[class*="Overview_currencies_"]';
 const CREDITS = ROW + ' [class*="Currency_base__credits_"]';
 const LOOK_MS = 100;
+const FADE_IN_MS = 600;
 
 const model = ModelObserver(MODEL_NAME);
 
@@ -59,9 +60,11 @@ function draw() {
         gameNumber.style.opacity = "0";
         document.querySelector(ROW).classList.add("mfbp-result-room");
         log("info", "profit is on the results screen");
-        send("onShown", {});
     }
-    if (credits.querySelector('[class*="Currency_icon__visible_"]')) result.classList.add("mfbp-result--in");
+    if (!result.classList.contains("mfbp-result--in") && credits.querySelector('[class*="Currency_icon__visible_"]')) {
+        result.classList.add("mfbp-result--in");
+        setTimeout(function () { if (document.contains(result)) send("onShown", {}); }, FADE_IN_MS);
+    }
 }
 
 let failed = false;
