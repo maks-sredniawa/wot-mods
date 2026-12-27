@@ -291,6 +291,7 @@ class Game(object):
         player_events.onAccountBecomeNonPlayer = self.lobby_left
         self.battle_loaded = player_events.onAvatarReady = Event()
         self.battle_left = player_events.onAvatarBecomeNonPlayer = Event()
+        self.leaving_battle = player_events.onPlayerEntityChanging = Event()
         module('PlayerEvents', g_playerEvents=player_events)
         lobby_event = type('LobbySimpleEvent', (), {'BATTLE_RESULTS_PROCESSED': 'processed'})
         shared = sys.modules['gui.shared']

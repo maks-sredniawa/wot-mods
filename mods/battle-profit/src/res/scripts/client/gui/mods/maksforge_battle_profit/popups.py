@@ -114,6 +114,7 @@ class BattlePopups(Popups):
         self._loaded = False
         self._rendered_at = None
         self._held = {}
+        self._leaving = False
 
     def start(self):
         self._loaded = True
@@ -122,11 +123,26 @@ class BattlePopups(Popups):
     def stop(self):
         self.visit += 1
         self._loaded = False
+        self._leaving = False
         del self._queue[:]
         self._held.clear()
 
+    def leave(self):
+        """The battle screen is about to close: the notices still held come now or never."""
+        self._leaving = True
+        held = sorted(self._held.values(), key=lambda entry: entry[1])
+        self._held.clear()
+        for release, _ in held:
+            try:
+                release()
+            except Exception:
+                LOG_CURRENT_EXCEPTION()
+
     def hold_notice(self, battle_id, release):
         """Keeps the game's own notice back; it comes after all when the pop-up of that battle does not appear."""
+        if self._leaving:
+            release()
+            return
         held = (release, time.time())
         self._held[str(battle_id)] = held
         BigWorld.callback(NOTICE_CHECK_SECONDS, lambda: self._check_notice(str(battle_id), held))

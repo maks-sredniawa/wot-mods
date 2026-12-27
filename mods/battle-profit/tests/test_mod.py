@@ -644,6 +644,46 @@ class GameNoticeTest(ModTest):
         self.game.engine.advance(200)
         self.assertEqual((self.game.notices, self.game.log.exceptions), ([], 0))
 
+    def test_leaving_before_the_pop_up_appears_shows_the_games_own_notices(self):
+        self.start()
+        screen = self.load_battle()
+        first = self.notice(1)
+        self.game.engine.advance(1)
+        second = self.notice(2)
+        self.game.leaving_battle()
+        self.assertEqual(self.game.notices, [first, second])
+        late = self.notice(3)
+        self.assertEqual(self.game.notices, [first, second, late])
+        self.leave(screen)
+        self.load_battle()
+        self.game.engine.advance(200)
+        self.assertEqual((self.game.notices, self.game.log.exceptions), ([first, second, late], 0))
+
+    def test_leaving_after_the_pop_up_appeared_does_not_bring_the_notice_back(self):
+        self.start()
+        popup = self.load_battle().popup
+        self.notice()
+        self.game.engine.advance(3)
+        self.shown_in(popup)
+        self.game.leaving_battle()
+        self.assertEqual(self.game.notices, [])
+
+    def test_notices_are_held_again_in_the_battle_after_that(self):
+        self.start()
+        screen = self.load_battle()
+        self.game.leaving_battle()
+        self.leave(screen)
+        self.load_battle()
+        self.notice()
+        self.assertEqual(self.game.notices, [])
+
+    def test_the_same_signal_on_the_way_into_a_battle_changes_nothing(self):
+        self.start()
+        self.game.leaving_battle()
+        self.load_battle()
+        self.notice()
+        self.assertEqual(self.game.notices, [])
+
     def test_the_games_own_notice_can_stay(self):
         for config in ({'hide_game_notice': False}, {'battle_popup': False}):
             shutil.rmtree('mods', ignore_errors=True)
@@ -753,8 +793,9 @@ class FailingInsideTheGameTest(ModTest):
 
     def test_moving_between_the_garage_and_a_battle_goes_on(self):
         self.start()
-        self.battle_popups().start = self.battle_popups().stop = self.break_down
-        for moved in (self.game.battle_loaded, self.game.battle_left, self.game.lobby_left):
+        popups = self.battle_popups()
+        popups.start = popups.leave = popups.stop = self.break_down
+        for moved in (self.game.battle_loaded, self.game.leaving_battle, self.game.battle_left, self.game.lobby_left):
             self.game.log.exceptions = 0
             moved()
             self.assertEqual(self.game.log.exceptions, 1)
