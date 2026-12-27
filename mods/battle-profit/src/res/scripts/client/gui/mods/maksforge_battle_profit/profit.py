@@ -2,7 +2,7 @@ WIN, DEFEAT, DRAW = 'Victory', 'Defeat', 'Draw'
 
 
 def from_results(results, tank_name):
-    """The credits of one battle as the game's own battle report totals them, or None when they are missing."""
+    """The credits and experience of one battle as the game's own battle report totals them, or None when they are missing."""
     vehicles = dict((intCD, personal) for intCD, personal in results['personal'].items()
                     if intCD != 'avatar' and personal)
     if not vehicles:
@@ -22,6 +22,7 @@ def from_results(results, tank_name):
         'costs': costs,
         'split': split,
         'profit': earned - costs,
+        'xp': sum(personal['xp'] for personal in vehicles.values()),
     }
 
 
@@ -31,16 +32,19 @@ def only_tank(vehicles):
     return tanks[0] if len(tanks) == 1 else None
 
 
-def from_message(message_data, tank_name, event_credits, costs=None):
-    """What the battle message tells. It has no costs, so without them there is no profit either."""
+def from_message(message_data, tank_name, event_bonus, costs=None):
+    """What the battle message tells. It has no costs, so without them there is no profit either.
+
+    An event's bonus (such as Holiday Ops') is not in the message's sums; event_bonus gives it for 'credits' or 'xp'."""
     is_winner = message_data.get('isWinner', 0)
-    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0) + event_credits
+    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0) + event_bonus('credits')
     return {
         'tank': _tanks(message_data.get('playerVehicles') or {}, tank_name),
         'outcome': WIN if is_winner > 0 else DEFEAT if is_winner < 0 else DRAW,
         'earned': earned,
         'costs': costs,
         'profit': None if costs is None else earned - costs,
+        'xp': message_data.get('xp', 0) + event_bonus('xp'),
     }
 
 

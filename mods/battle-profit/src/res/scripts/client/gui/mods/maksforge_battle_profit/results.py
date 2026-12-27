@@ -134,9 +134,9 @@ def _show_in_battle(arena_id, data, visit):
         tank = profit.only_tank(data.get('playerVehicles') or {})
         paid = costs.take_paid(tank)
         cost = costs.usual(tank) if paid is None else paid
-        summary = dict(profit.from_message(data, tank_name, _event_credits(data), cost), about=paid is None and cost is not None)
-        LOG_NOTE(LOG_PREFIX, 'during the next battle: earned %s, costs %s (%s)' % (
-            summary['earned'], cost, 'reported' if paid is not None else 'usual'))
+        summary = dict(profit.from_message(data, tank_name, _event_bonus(data), cost), about=paid is None and cost is not None)
+        LOG_NOTE(LOG_PREFIX, 'during the next battle: earned %s, costs %s (%s), xp %s' % (
+            summary['earned'], cost, 'reported' if paid is not None else 'usual', summary['xp']))
         _popups['battle'].show(arena_id, summary)
     except Exception:
         LOG_CURRENT_EXCEPTION()
@@ -182,7 +182,7 @@ def _on_results(arena_id, code, results):
         summary = profit.from_results(results, tank_name)
         if summary is None:
             return
-        LOG_NOTE(LOG_PREFIX, 'earned %(earned)d, costs %(costs)d, profit %(profit)d' % summary)
+        LOG_NOTE(LOG_PREFIX, 'earned %(earned)d, costs %(costs)d, profit %(profit)d, xp %(xp)d' % summary)
         tank = profit.only_tank(results['personal'])
         if tank is not None:
             costs.remember(tank, summary['costs'])
@@ -198,21 +198,22 @@ def _show_without_costs(arena_id):
         if battle is None or battle['shown'] or _cache() is None:
             return
         battle['shown'] = True
-        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name, _event_credits(battle['data'])))
+        _popups['garage'].show(arena_id, profit.from_message(battle['data'], tank_name, _event_bonus(battle['data'])))
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
 
-def _event_credits(data):
-    """An event's bonus (such as Holiday Ops') is not in the message's credits; the game's own formatter adds it."""
-    try:
-        from chat_shared import SYS_MESSAGE_TYPE
-        from gui.shared.system_factory import collectMessengerServerFormatter
-        formatter = collectMessengerServerFormatter(SYS_MESSAGE_TYPE.battleResults.index())
-        return formatter._getAdditionalBonusValue(data.get('detailedRewards') or {}, 'credits')
-    except Exception:
-        LOG_CURRENT_EXCEPTION()
-        return 0
+def _event_bonus(data):
+    def bonus(currency):
+        try:
+            from chat_shared import SYS_MESSAGE_TYPE
+            from gui.shared.system_factory import collectMessengerServerFormatter
+            formatter = collectMessengerServerFormatter(SYS_MESSAGE_TYPE.battleResults.index())
+            return formatter._getAdditionalBonusValue(data.get('detailedRewards') or {}, currency)
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
+            return 0
+    return bonus
 
 
 def tank_name(intCD):

@@ -79,6 +79,16 @@ function total(content) {
     return row;
 }
 
+function experience(content) {
+    const row = el("mfbp-xp");
+    row.appendChild(el("mfbp-xp-label", content.place === "battle" ? "XP" : "EXPERIENCE"));
+    const sum = el("mfbp-sum");
+    sum.appendChild(el("mfbp-xp-amount", digits(content.xp)));
+    sum.appendChild(el("mfbp-xp-icon"));
+    row.appendChild(sum);
+    return row;
+}
+
 function build(content) {
     const outcome = content.profit === null ? "unknown" : content.profit < 0 ? "loss" : "profit";
     const toast = el("mfbp-toast mfbp-toast--" + content.place + " mfbp-toast--" + outcome);
@@ -90,6 +100,7 @@ function build(content) {
     toast.appendChild(head);
     if (content.place === "garage") toast.appendChild(rows(content));
     toast.appendChild(total(content));
+    toast.appendChild(experience(content));
     return toast;
 }
 

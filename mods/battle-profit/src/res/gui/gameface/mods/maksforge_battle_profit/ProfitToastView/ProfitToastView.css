@@ -203,3 +203,57 @@
   font-size: 1.8em;
   line-height: 1.5;
 }
+
+.mfbp-xp {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.3em 1.2em 0.4em;
+  border-top: 0.1em solid rgba(255, 255, 255, 0.12);
+}
+
+.mfbp-toast--battle .mfbp-xp {
+  padding: 0 1em 0.3em;
+  border-top-width: 0;
+}
+
+.mfbp-xp-label {
+  flex-shrink: 0;
+  margin-right: 1em;
+  color: #aeb6c2;
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+}
+
+.mfbp-toast--battle .mfbp-xp-label {
+  font-size: 1.1em;
+}
+
+.mfbp-xp-amount {
+  color: #d3d8df;
+  font-size: 1.8em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.mfbp-toast--battle .mfbp-xp-amount {
+  font-size: 1.6em;
+}
+
+.mfbp-xp-icon {
+  flex-shrink: 0;
+  width: 1.8em;
+  height: 1.8em;
+  margin: 0 0.3em 0 0.7em;
+  background-image: url(img://gui/maps/icons/library/currency/tankXP_48x48.png);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.mfbp-toast--battle .mfbp-xp-icon {
+  width: 1.6em;
+  height: 1.6em;
+  margin: 0 0.2em 0 0.6em;
+}
