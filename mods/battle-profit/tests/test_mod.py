@@ -364,6 +364,26 @@ class DuringTheNextBattleTest(ModTest):
             self.assertEqual(self.earned_in_battle(74438, rewards, game_stubs.BattleResultsFormatter()), 74438)
         self.assertEqual(self.game.log.exceptions, 0)
 
+    def test_no_bonus_value_from_the_game_counts_as_zero(self):
+        class NoValueFormatter(game_stubs.BattleResultsFormatter):
+
+            def _getAdditionalBonusValue(self, detailedRewards, bonusName):
+                return None
+
+        self.start()
+        self.game.formatters[game_stubs.BATTLE_RESULTS_TYPE] = NoValueFormatter()
+        screen = self.load_battle()
+        self.receive(message_data())
+        self.game.engine.advance(3)
+        content = self.content(screen.popup)
+        self.assertEqual((content['earned'], content['xp']), (205744, 1432))
+        self.leave(screen)
+        garage = self.game.open_garage()
+        self.game.engine.advance(1.6)
+        content = self.content(garage)
+        self.assertEqual((content['earned'], content['xp'], content['profit']), (205744, 1432, None))
+        self.assertEqual(self.game.log.exceptions, 0)
+
     def test_a_game_without_that_formatter_still_gets_the_pop_up(self):
         self.assertEqual(self.earned_in_battle(1000, {}, None), 1000)
         self.assertEqual(self.game.log.exceptions, 2)

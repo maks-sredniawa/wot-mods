@@ -209,7 +209,7 @@ def _event_bonus(data):
             from chat_shared import SYS_MESSAGE_TYPE
             from gui.shared.system_factory import collectMessengerServerFormatter
             formatter = collectMessengerServerFormatter(SYS_MESSAGE_TYPE.battleResults.index())
-            return formatter._getAdditionalBonusValue(data.get('detailedRewards') or {}, currency)
+            return formatter._getAdditionalBonusValue(data.get('detailedRewards') or {}, currency) or 0
         except Exception:
             LOG_CURRENT_EXCEPTION()
             return 0
