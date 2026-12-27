@@ -149,8 +149,10 @@ function show(content) {
     } else {
         later(30, function () { box.classList.add("mfbp-toast--in"); });
     }
-    send("onShown", { id: content.id });
-    later(ENTER_MS + 100, function () { logPlace(content.place); });
+    later(ENTER_MS + 100, function () {
+        send("onShown", { id: content.id });
+        logPlace(content.place);
+    });
     later(ENTER_MS + content.seconds * 1000, function () { box.classList.add("mfbp-toast--out"); });
     later(ENTER_MS + content.seconds * 1000 + EXIT_MS, function () {
         clear();
