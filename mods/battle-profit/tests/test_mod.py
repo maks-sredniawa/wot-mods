@@ -384,6 +384,22 @@ class DuringTheNextBattleTest(ModTest):
         self.assertEqual((content['earned'], content['xp'], content['profit']), (205744, 1432, None))
         self.assertEqual(self.game.log.exceptions, 0)
 
+    def test_a_missing_value_in_the_message_counts_as_zero(self):
+        for key, shown in (('credits', (0, 1432, 'Victory')), ('creditsToDraw', (205744, 1432, 'Victory')),
+                           ('xp', (205744, 0, 'Victory')), ('isWinner', (205744, 1432, 'Draw'))):
+            self.start()
+            screen = self.load_battle()
+            self.receive(dict(message_data(), **{key: None}))
+            self.game.engine.advance(3)
+            in_battle = self.content(screen.popup)
+            self.leave(screen)
+            garage = self.game.open_garage()
+            self.game.engine.advance(1.6)
+            for content in (in_battle, self.content(garage)):
+                self.assertEqual((content['earned'], content['xp'], content['outcome']), shown)
+            self.assertEqual(self.game.log.exceptions, 0)
+            self.mod.fini()
+
     def test_a_game_without_that_formatter_still_gets_the_pop_up(self):
         self.assertEqual(self.earned_in_battle(1000, {}, None), 1000)
         self.assertEqual(self.game.log.exceptions, 2)

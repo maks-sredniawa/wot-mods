@@ -36,15 +36,18 @@ def from_message(message_data, tank_name, event_bonus, costs=None):
     """What the battle message tells. It has no costs, so without them there is no profit either.
 
     An event's bonus (such as Holiday Ops') is not in the message's sums; event_bonus gives it for 'credits' or 'xp'."""
-    is_winner = message_data.get('isWinner', 0)
-    earned = message_data.get('credits', 0) - message_data.get('creditsToDraw', 0) + event_bonus('credits')
+    def value(key):
+        return message_data.get(key) or 0
+
+    is_winner = value('isWinner')
+    earned = value('credits') - value('creditsToDraw') + event_bonus('credits')
     return {
         'tank': _tanks(message_data.get('playerVehicles') or {}, tank_name),
         'outcome': WIN if is_winner > 0 else DEFEAT if is_winner < 0 else DRAW,
         'earned': earned,
         'costs': costs,
         'profit': None if costs is None else earned - costs,
-        'xp': message_data.get('xp', 0) + event_bonus('xp'),
+        'xp': value('xp') + event_bonus('xp'),
     }
 
 
