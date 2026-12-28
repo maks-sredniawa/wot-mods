@@ -33,6 +33,7 @@ def install(garage, battle):
     g_messengerEvents.serviceChannel.onChatMessageReceived += _on_message
     g_playerEvents.onAccountBecomeNonPlayer += _on_lobby_left
     g_playerEvents.onAvatarReady += _on_battle_loaded
+    g_playerEvents.onPlayerEntityChanging += _on_leaving
     g_playerEvents.onAvatarBecomeNonPlayer += _stop_battle_popups
     g_eventBus.addListener(events.LobbySimpleEvent.BATTLE_RESULTS_PROCESSED, _on_lobby_ready, EVENT_BUS_SCOPE.LOBBY)
 
@@ -46,6 +47,7 @@ def uninstall():
     g_messengerEvents.serviceChannel.onChatMessageReceived -= _on_message
     g_playerEvents.onAccountBecomeNonPlayer -= _on_lobby_left
     g_playerEvents.onAvatarReady -= _on_battle_loaded
+    g_playerEvents.onPlayerEntityChanging -= _on_leaving
     g_playerEvents.onAvatarBecomeNonPlayer -= _stop_battle_popups
     g_eventBus.removeListener(events.LobbySimpleEvent.BATTLE_RESULTS_PROCESSED, _on_lobby_ready, EVENT_BUS_SCOPE.LOBBY)
     _popups.clear()
@@ -71,6 +73,14 @@ def _on_battle_loaded(*_):
     try:
         if _popups['battle']:
             _popups['battle'].start()
+    except Exception:
+        LOG_CURRENT_EXCEPTION()
+
+
+def _on_leaving(*_):
+    try:
+        if _popups['battle']:
+            _popups['battle'].leave()
     except Exception:
         LOG_CURRENT_EXCEPTION()
 
