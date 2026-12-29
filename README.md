@@ -10,6 +10,7 @@ Free mods for World of Tanks, each installed on its own.
 | [Equipment Finder](mods/equipment-finder/) | Shows on each equipment card which of your other tanks carry that piece when the depot has none |
 | [Mouse and Zoom](mods/mouse-and-zoom/) | Sets mouse sensitivity as exact numbers and lets you choose your own sniper zoom steps |
 | [Ping Distance](mods/ping-distance/) | Keeps the distance visible on map position pings, not only while aiming at them |
+| [Close Enemy Alert](mods/close-enemy-alert/) | Brightens the minimap icon of every spotted enemy close to your tank |
 
 Download a mod from the [releases](https://github.com/maks-sredniawa/wot-mods/releases); its page above says how to install it and what else it needs.
 
