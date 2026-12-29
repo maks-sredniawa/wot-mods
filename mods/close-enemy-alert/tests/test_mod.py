@@ -116,6 +116,15 @@ class ModTest(unittest.TestCase):
         self.game.own_alive = False
         self.assertEqual(self.ticks(plugin, 2), [(70, NORMAL)])
 
+    def test_own_position_is_not_requested_without_a_spotted_enemy(self):
+        plugin, enemy = self.battle(x=100)
+        enemy.spotted = False
+        self.ticks(plugin, 3)
+        self.assertEqual(self.game.own_position_requests, 0)
+        enemy.spotted = True
+        self.ticks(plugin, 2)
+        self.assertEqual(self.game.own_position_requests, 1)
+
     def test_stop_cancels_the_checks(self):
         plugin, _ = self.battle(x=100)
         plugin.stop()

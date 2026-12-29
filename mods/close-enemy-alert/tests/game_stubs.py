@@ -65,8 +65,13 @@ class Game(object):
     def __init__(self):
         self.own_position = Position(0, 0)
         self.own_alive = True
+        self.own_position_requests = 0
         self.callbacks = {}
         self._next = 0
+
+    def get_own_position(self):
+        self.own_position_requests += 1
+        return self.own_position
 
     def callback(self, delay, function):
         self._next += 1
@@ -118,7 +123,7 @@ def install():
     gui.__path__ = []
     gui.mods = module('gui.mods')
     gui.mods.__path__ = [MODS_DIR]
-    getter = module('gui.battle_control.avatar_getter', getOwnVehiclePosition=lambda: game.own_position,
+    getter = module('gui.battle_control.avatar_getter', getOwnVehiclePosition=game.get_own_position,
                     isVehicleAlive=lambda: game.own_alive)
     module('gui.battle_control', avatar_getter=getter)
     plugin_class = type('ArenaVehiclesPlugin', (ArenaVehiclesPlugin,), {

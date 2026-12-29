@@ -46,6 +46,8 @@ class CloseEnemies(object):
         self._bright = close
 
     def _close(self, vehicle_ids):
+        if not vehicle_ids:
+            return set()
         own = avatar_getter.getOwnVehiclePosition() if avatar_getter.isVehicleAlive() else None
         if own is None:
             return set()

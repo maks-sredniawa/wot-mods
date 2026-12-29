@@ -2,7 +2,7 @@
 
 A World of Tanks mod that brightens the minimap icon of every spotted enemy close to your tank.
 
-A spotted enemy within 150 m of you turns a much brighter red on the minimap. It goes back to normal once it is 10% further away than that, so the icon doesn't flicker at the edge. An enemy that was spotted far away and then drives up to you turns bright too.
+When a spotted enemy comes within 150 m of you, the dark outline and class stripes of its minimap icon light up in the enemy colour (red, or blue in the game's colour-blind mode), so it looks like a solid glowing icon. That makes the tank's class harder to read while the icon is lit. The icon goes back to normal once the enemy is 10% further away than that, so it doesn't flicker at the edge. An enemy that was spotted far away and then drives up to you turns bright too.
 
 It uses the highlight the game's own minimap icons already have, so XVM's minimap should show it as well. It only marks enemies the minimap is showing at that moment: the faded icons of last known positions stay as they are, and it shows nothing the game doesn't already show. After your tank is destroyed, no icon is brightened.
 
