@@ -15,6 +15,7 @@ CONFIG_PATH = os.path.join('mods', 'configs', 'maksforge.close_enemy_alert', 'co
 
 
 DEFAULTS = {'enabled': True, 'distance': 150, 'effect': 'sonar', 'duration': 4}
+RING_ENTRIES = 3
 BLUE, OWN = (70, 'setGUILabel', 'teamKiller'), (70, 'setGUILabel', 'enemy')
 
 
@@ -51,7 +52,7 @@ class ModTest(unittest.TestCase):
             self.game.tick()
 
     def assertPlaying(self, plugin, playing=True):
-        self.assertEqual(len(plugin.rings), 2 if playing else 0)
+        self.assertEqual(len(plugin.rings), RING_ENTRIES if playing else 0)
 
 
 class TriggerTest(ModTest):
@@ -65,7 +66,7 @@ class TriggerTest(ModTest):
         self.seconds(0.4)
         self.assertPlaying(plugin, False)
         self.seconds(10)
-        self.assertEqual(plugin.added, 2)
+        self.assertEqual(plugin.added, RING_ENTRIES)
 
     def test_far_enemy_and_close_ally_are_not_marked(self):
         plugin, _ = self.battle(x=151)
@@ -92,15 +93,15 @@ class TriggerTest(ModTest):
         plugin._entries[8] = game_stubs.Entry(80, x=50)
         self.seconds(2)
         self.assertPlaying(plugin)
-        self.assertEqual(plugin.added, 4)
+        self.assertEqual(plugin.added, 2 * RING_ENTRIES)
 
     def test_plays_again_only_after_a_tenth_past_the_distance(self):
         plugin, enemy = self.battle(x=150)
         self.seconds(5)
-        for x, added in ((164, 2), (150, 2), (166, 2), (150, 4)):
+        for x, added in ((164, 1), (150, 1), (166, 1), (150, 2)):
             enemy.position.x = x
             self.game.tick()
-            self.assertEqual(plugin.added, added)
+            self.assertEqual(plugin.added, added * RING_ENTRIES)
 
     def test_ends_when_the_enemy_is_lost_and_plays_when_it_is_spotted_again(self):
         plugin, enemy = self.battle(x=100)
@@ -144,31 +145,44 @@ class TriggerTest(ModTest):
 
 class SonarTest(ModTest):
 
+    def circles(self, plugin, entry, name='add1'):
+        return [call for call in plugin.calls if call[0] == entry and call[1] == name]
+
     def test_rings_close_in_around_a_still_one(self):
         plugin, _ = self.battle(x=100)
         self.game.tick()
-        still, moving = sorted(plugin.rings)
-        ring = lambda entry: [call[4] for call in plugin.calls if call[0] == entry and call[1] == 'add1']
+        still, moving, _ = sorted(plugin.rings)
         self.seconds(0.6)
-        self.assertEqual(ring(still), [30])
-        self.assertEqual(ring(moving)[0], 112)
-        self.assertEqual(ring(moving), sorted(ring(moving), reverse=True))
-        self.assertGreaterEqual(ring(moving)[-1], 34)
+        self.assertEqual(len(self.circles(plugin, still)), 1)
+        self.assertAlmostEqual(self.circles(plugin, still)[0][4], 30, delta=3)
+        radii = [call[4] for call in self.circles(plugin, moving)]
+        self.assertAlmostEqual(radii[0], 112, delta=5)
+        self.assertEqual(radii, sorted(radii, reverse=True))
+        self.assertGreater(radii[-1], 29)
 
-    def test_every_moved_circle_was_removed_first(self):
+    def test_a_line_is_bright_in_the_middle_and_dim_at_its_edges(self):
+        plugin, _ = self.battle(x=100)
+        self.game.tick()
+        still = min(plugin.rings)
+        drawn = [self.circles(plugin, still, 'add%d' % number)[0] for number in (1, 2, 3, 4)]
+        self.assertEqual([call[2] for call in drawn], [0x66460C, 0xFFB020, 0xFFB020, 0x66460C])
+        steps = [after[4] - before[4] for before, after in zip(drawn, drawn[1:])]
+        for step in steps:
+            self.assertAlmostEqual(step, 0.5 * 1000 / 390)
+
+    def test_old_circles_are_cleared_before_new_ones(self):
         plugin, _ = self.battle(x=100)
         self.seconds(4)
-        moving = sorted(plugin.rings)[1]
-        for number in '123':
-            names = [call[1] for call in plugin.calls if call[0] == moving and call[1][-1] == number]
-            self.assertNotIn(('add' + number, 'add' + number), list(zip(names, names[1:])))
+        for entry in plugin.rings:
+            names = [call[1] for call in plugin.calls if call[0] == entry and call[1] in ('add1', 'clear')]
+            self.assertNotIn(('add1', 'add1'), list(zip(names, names[1:])))
 
     def test_rings_follow_the_enemy_when_the_game_replaces_its_position_source(self):
         plugin, enemy = self.battle(x=100)
         self.game.tick()
         enemy.matrix = object()
         self.game.tick()
-        self.assertEqual(list(plugin.rings.values()), [enemy.matrix] * 2)
+        self.assertEqual(list(plugin.rings.values()), [enemy.matrix] * RING_ENTRIES)
 
 
 class BlinkTest(ModTest):

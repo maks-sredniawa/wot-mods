@@ -55,11 +55,10 @@ class SettingsCore(object):
 
 class Circles(object):
     AS_ADD_MAX_DRAW_CIRCLE = 'add1'
-    AS_DEL_MAX_DRAW_CIRCLE = 'del1'
     AS_ADD_MAX_VIEW_CIRCLE = 'add2'
-    AS_DEL_MAX_VIEW_CIRCLE = 'del2'
     AS_ADD_MIN_SPOTTING_CIRCLE = 'add3'
-    AS_DEL_MIN_SPOTTING_CIRCLE = 'del3'
+    AS_ADD_DYN_CIRCLE = 'add4'
+    AS_REMOVE_ALL_CIRCLES = 'clear'
     AS_INIT_ARENA_SIZE = 'init'
 
 

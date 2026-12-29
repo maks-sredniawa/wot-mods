@@ -5,7 +5,7 @@ from gui.mods.maksforge_close_enemy_alert import config
 from gui.mods.maksforge_close_enemy_alert.effects import EFFECTS
 
 CHECK_INTERVAL = 0.2
-FRAME_INTERVAL = 1 / 15.0
+FRAME_INTERVAL = 1 / 30.0
 LEAVE_FACTOR = 1.1
 
 
