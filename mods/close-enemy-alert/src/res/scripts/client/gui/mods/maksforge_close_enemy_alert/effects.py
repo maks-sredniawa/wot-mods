@@ -30,7 +30,7 @@ class SonarRings(object):
         self._plugin = plugin
         self._entry = entry
         self._matrix = entry.getMatrix()
-        size = minimap.clampMinimapSizeIndex(plugin.settingsCore.getSetting('minimapSize'))
+        size = minimap.clampMinimapSizeIndex(int(plugin.settingsCore.getSetting('minimapSize')))
         self._pixel = MAP_WIDTH / float(MINIMAP_PIXELS[size])
         self._still = self._add_rings()
         self._moving = self._add_rings()

@@ -50,7 +50,7 @@ class Entry(object):
 class SettingsCore(object):
 
     def getSetting(self, name):
-        return {'minimapSize': 3}[name]
+        return {'minimapSize': 3.0}[name]
 
 
 class Circles(object):
