@@ -1,61 +1,76 @@
 import BigWorld
 from debug_utils import LOG_CURRENT_EXCEPTION
 from gui.battle_control import avatar_getter
+from gui.mods.maksforge_close_enemy_alert import config
+from gui.mods.maksforge_close_enemy_alert.effects import EFFECTS
 
 CHECK_INTERVAL = 0.2
+FRAME_INTERVAL = 1 / 15.0
 LEAVE_FACTOR = 1.1
 
 
 class CloseEnemies(object):
 
-    def __init__(self, plugin, distance):
+    def __init__(self, plugin, settings):
         self._plugin = plugin
-        self._distance = distance
-        self._drawn = set()
-        self._bright = set()
+        self._distance = settings['distance']
+        self._duration = settings['duration']
+        self._effect = EFFECTS[settings['effect']]
+        self._close = set()
+        self._playing = {}
         self._callback = None
 
     def start(self):
-        self._callback = BigWorld.callback(CHECK_INTERVAL, self._tick)
+        self._callback = BigWorld.callback(FRAME_INTERVAL if self._playing else CHECK_INTERVAL, self._tick)
 
     def stop(self):
         if self._callback is not None:
             BigWorld.cancelCallback(self._callback)
             self._callback = None
+        for vehicle_id in list(self._playing):
+            self._end(vehicle_id)
 
     def _tick(self):
         self._callback = None
         try:
-            self._update()
+            self._update(BigWorld.time())
         except Exception:
             LOG_CURRENT_EXCEPTION()
         self.start()
 
-    def _update(self):
-        spotted = dict((vehicle_id, entry) for vehicle_id, entry in self._plugin._entries.items() if _is_spotted_enemy(entry))
-        # An icon has nothing to brighten until its first draw, which comes a frame after it is spotted.
-        close = self._close(self._drawn.intersection(spotted))
-        self._drawn = set(spotted)
-        for vehicle_id in self._bright - close:
-            entry = self._plugin._entries.get(vehicle_id)
-            if entry is not None and entry.isAlive():
-                self._plugin._invoke(entry.getID(), 'unhighlight')
-        # Repeated on every check because the game switches the same highlight off; it ignores a repeat.
-        for vehicle_id in close:
-            self._plugin._invoke(spotted[vehicle_id].getID(), 'highlight')
-        self._bright = close
+    def _update(self, now):
+        close = self._find_close()
+        arrived = close - self._close
+        self._close = close
+        for vehicle_id, (effect, began) in list(self._playing.items()):
+            if vehicle_id not in close or now - began >= self._duration:
+                self._end(vehicle_id)
+            else:
+                effect.update(now - began)
+        for vehicle_id in arrived:
+            effect = self._effect(self._plugin, self._plugin._entries[vehicle_id])
+            self._playing[vehicle_id] = (effect, now)
+            effect.update(0)
 
-    def _close(self, vehicle_ids):
-        if not vehicle_ids:
+    def _end(self, vehicle_id):
+        effect, _ = self._playing.pop(vehicle_id)
+        try:
+            effect.stop()
+        except Exception:
+            LOG_CURRENT_EXCEPTION()
+
+    def _find_close(self):
+        spotted = [vehicle_id for vehicle_id, entry in self._plugin._entries.items() if _is_spotted_enemy(entry)]
+        if not spotted or not avatar_getter.isVehicleAlive():
             return set()
-        own = avatar_getter.getOwnVehiclePosition() if avatar_getter.isVehicleAlive() else None
+        own = avatar_getter.getOwnVehiclePosition()
         if own is None:
             return set()
-        return set(vehicle_id for vehicle_id in vehicle_ids
+        return set(vehicle_id for vehicle_id in spotted
                    if _flat_distance(own, self._plugin.getVehiclePosition(vehicle_id)) <= self._limit(vehicle_id))
 
     def _limit(self, vehicle_id):
-        return self._distance * (LEAVE_FACTOR if vehicle_id in self._bright else 1)
+        return self._distance * (LEAVE_FACTOR if vehicle_id in self._close else 1)
 
 
 def _is_spotted_enemy(entry):
@@ -66,7 +81,7 @@ def _flat_distance(one, other):
     return ((one.x - other.x) ** 2 + (one.z - other.z) ** 2) ** 0.5
 
 
-def patch(plugin_class, distance):
+def patch(plugin_class):
     original_start = plugin_class.start
     original_stop = plugin_class.stop
     running = {}
@@ -74,8 +89,10 @@ def patch(plugin_class, distance):
     def start(self):
         original_start(self)
         try:
-            running[id(self)] = CloseEnemies(self, distance)
-            running[id(self)].start()
+            settings = config.load()
+            if settings['enabled']:
+                running[id(self)] = CloseEnemies(self, settings)
+                running[id(self)].start()
         except Exception:
             LOG_CURRENT_EXCEPTION()
 

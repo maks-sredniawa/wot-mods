@@ -18,11 +18,18 @@ class Entry(object):
         self.entry_id = entry_id
         self.position = Position(x, 0)
         self.class_tag = 'heavyTank'
+        self.matrix = object()
         self.enemy = enemy
         self.alive = self.active = self.spotted = True
 
     def getID(self):
         return self.entry_id
+
+    def getMatrix(self):
+        return self.matrix
+
+    def getGUILabel(self):
+        return 'enemy'
 
     def getClassTag(self):
         return self.class_tag
@@ -40,11 +47,34 @@ class Entry(object):
         return self.spotted
 
 
+class SettingsCore(object):
+
+    def getSetting(self, name):
+        return {'minimapSize': 3}[name]
+
+
+class Circles(object):
+    AS_ADD_MAX_DRAW_CIRCLE = 'add1'
+    AS_DEL_MAX_DRAW_CIRCLE = 'del1'
+    AS_ADD_MAX_VIEW_CIRCLE = 'add2'
+    AS_DEL_MAX_VIEW_CIRCLE = 'del2'
+    AS_ADD_MIN_SPOTTING_CIRCLE = 'add3'
+    AS_DEL_MIN_SPOTTING_CIRCLE = 'del3'
+    AS_INIT_ARENA_SIZE = 'init'
+
+
+class Containers(object):
+    ICONS = 'icons'
+
+
 class ArenaVehiclesPlugin(object):
 
     def __init__(self):
         self._entries = {}
         self.calls = []
+        self.added = 0
+        self.rings = {}
+        self.settingsCore = SettingsCore()
 
     def start(self):
         self.calls.append('start')
@@ -57,7 +87,18 @@ class ArenaVehiclesPlugin(object):
         return self._entries[vehicleID].position
 
     def _invoke(self, entryID, name, *args):
-        self.calls.append((entryID, name))
+        self.calls.append((entryID, name) + args)
+
+    def _addEntry(self, symbol, container, matrix=None, active=False):
+        self.added += 1
+        self.rings[self.added] = matrix
+        return self.added
+
+    def _delEntry(self, entryID):
+        del self.rings[entryID]
+
+    def _setMatrix(self, entryID, matrix):
+        self.rings[entryID] = matrix
 
 
 class Game(object):
@@ -67,6 +108,7 @@ class Game(object):
         self.own_alive = True
         self.own_position_requests = 0
         self.callbacks = {}
+        self.now = 100.0
         self._next = 0
 
     def get_own_position(self):
@@ -81,7 +123,11 @@ class Game(object):
     def cancel(self, callback_id):
         del self.callbacks[callback_id]
 
-    def tick(self):
+    def time(self):
+        return self.now
+
+    def tick(self, seconds=0.2):
+        self.now += seconds
         due, self.callbacks = self.callbacks, {}
         for function in due.values():
             function()
@@ -118,7 +164,7 @@ def install():
     log = Log()
     module('debug_utils', LOG_NOTE=log.note, LOG_ERROR=log.error, LOG_CURRENT_EXCEPTION=log.exception)
     game = Game()
-    module('BigWorld', callback=game.callback, cancelCallback=game.cancel)
+    module('BigWorld', callback=game.callback, cancelCallback=game.cancel, time=game.time)
     gui = module('gui')
     gui.__path__ = []
     gui.mods = module('gui.mods')
@@ -132,5 +178,7 @@ def install():
     for part in ('Scaleform', 'daapi', 'view', 'battle', 'shared', 'minimap'):
         path += '.' + part
         module(path).__path__ = []
+    sys.modules[path].settings = module(path + '.settings', VIEW_RANGE_CIRCLES_AS3_DESCR=Circles, CONTAINER_NAME=Containers,
+                                        clampMinimapSizeIndex=lambda index: min(max(index, 0), 5))
     module(path + '.plugins', ArenaVehiclesPlugin=plugin_class)
     return log, game, plugin_class

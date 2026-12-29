@@ -1,10 +1,15 @@
 # Close Enemy Alert
 
-A World of Tanks mod that brightens the minimap icon of every spotted enemy close to your tank.
+A World of Tanks mod that marks an enemy on the minimap for a few seconds when it is spotted close to your tank.
 
-When a spotted enemy comes within 150 m of you, the dark outline and class stripes of its minimap icon light up in the enemy colour (red, or blue in the game's colour-blind mode), so it looks like a solid glowing icon. That makes the tank's class harder to read while the icon is lit. The icon goes back to normal once the enemy is 10% further away than that, so it doesn't flicker at the edge. An enemy that was spotted far away and then drives up to you turns bright too.
+When an enemy is spotted within 150 m of you, or an enemy already spotted drives that close, one of two effects plays on its minimap icon for 4 seconds. Then the icon is normal again, even if the enemy is still close.
 
-It uses the highlight the game's own minimap icons already have, so XVM's minimap should show it as well. It only marks enemies the minimap is showing at that moment: the faded icons of last known positions stay as they are, and it shows nothing the game doesn't already show. After your tank is destroyed, no icon is brightened.
+- **Sonar rings** (`sonar`): white rings close in on the enemy, and a small amber ring stays around its icon.
+- **Colour blink** (`blink`): the icon blinks between its own colour and blue. The game uses the same blue for team killers.
+
+Each enemy has its own 4 seconds. The effect plays again for the same enemy after you lose sight of it and it is spotted again, or after it drives more than 10% past the distance and comes back.
+
+It only marks enemies the minimap is showing at that moment, never the faded icons of last known positions, so it shows nothing the game doesn't already show. It stops when your tank is destroyed.
 
 ## Install
 
@@ -17,9 +22,11 @@ The mod writes `mods/configs/maksforge.close_enemy_alert/config.json` the first 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | `false` turns the mod off without uninstalling it |
-| `distance` | `150` | How close, in metres, an enemy must be to turn bright |
+| `effect` | `"sonar"` | `"sonar"` or `"blink"` |
+| `distance` | `150` | How close, in metres, an enemy must be |
+| `duration` | `4` | How long the effect plays, in seconds |
 
-Restart the client after editing it.
+A change works from the next battle; the client doesn't need a restart. A value the mod can't use counts as the default.
 
 ## Build
 

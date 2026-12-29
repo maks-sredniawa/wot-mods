@@ -2,5 +2,5 @@
 	<id>maksforge.close_enemy_alert</id>
 	<version>0.1.0</version>
 	<name>Close Enemy Alert</name>
-	<description>Brightens the minimap icon of every spotted enemy close to your tank.</description>
+	<description>Marks an enemy on the minimap for a few seconds when it is spotted close to your tank.</description>
 </root>

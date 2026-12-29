@@ -7,9 +7,13 @@ from debug_utils import LOG_CURRENT_EXCEPTION
 CONFIG_DIR = os.path.join('mods', 'configs', 'maksforge.close_enemy_alert')
 CONFIG_PATH = os.path.join(CONFIG_DIR, 'config.json')
 
+EFFECT_NAMES = ('sonar', 'blink')
+
 DEFAULTS = {
     'enabled': True,
     'distance': 150,
+    'effect': 'sonar',
+    'duration': 4,
 }
 
 
@@ -27,17 +31,22 @@ def load():
     try:
         if os.path.isfile(CONFIG_PATH):
             with codecs.open(CONFIG_PATH, 'r', 'utf-8-sig') as f:
-                return _merged(DEFAULTS, json.load(f))
+                return _usable(_merged(DEFAULTS, json.load(f)))
         save(DEFAULTS)
     except Exception:
         LOG_CURRENT_EXCEPTION()
     return _merged(DEFAULTS, {})
 
 
-def distance(settings):
-    value = settings['distance']
-    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
-    return value if is_number and value > 0 else DEFAULTS['distance']
+def _usable(settings):
+    result = dict(settings)
+    for key in ('distance', 'duration'):
+        value = result[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
+            result[key] = DEFAULTS[key]
+    if result['effect'] not in EFFECT_NAMES:
+        result['effect'] = DEFAULTS['effect']
+    return result
 
 
 def save(settings):
