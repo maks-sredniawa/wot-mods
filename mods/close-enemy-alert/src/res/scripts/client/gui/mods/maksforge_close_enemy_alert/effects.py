@@ -65,9 +65,10 @@ class SonarRings(object):
     STILL = 30
     STILL_PIXELS = 11
 
-    def __init__(self, plugin, entry):
+    def __init__(self, plugin, entry, settings):
         self._entry = entry
         self._matrix = entry.getMatrix()
+        self._outer = max(self.INNER, self.OUTER * settings['ringSize'] / 100.0)
         size = minimap.clampMinimapSizeIndex(int(plugin.settingsCore.getSetting('minimapSize')))
         pixel = MAP_WIDTH / float(MINIMAP_PIXELS[size])
         self._still = Ring(plugin, self._matrix, AMBER, THIN_LINE, pixel)
@@ -78,7 +79,7 @@ class SonarRings(object):
         self._follow()
         progress = elapsed % self.PERIOD / self.TRAVEL
         if progress <= 1:
-            self._moving.draw(self.OUTER - (self.OUTER - self.INNER) * progress)
+            self._moving.draw(self._outer - (self._outer - self.INNER) * progress)
         else:
             self._moving.clear()
 
@@ -100,7 +101,7 @@ class ColourBlink(object):
     HALF_PERIOD = 0.2
     BLUE = 'teamKiller'
 
-    def __init__(self, plugin, entry):
+    def __init__(self, plugin, entry, settings):
         self._plugin = plugin
         self._entry = entry
         self._blue = False

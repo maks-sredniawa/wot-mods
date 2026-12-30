@@ -15,6 +15,7 @@ class CloseEnemies(object):
         self._plugin = plugin
         self._distance = settings['distance']
         self._duration = settings['duration']
+        self._settings = settings
         self._effect = EFFECTS[settings['effect']]
         self._close = set()
         self._playing = {}
@@ -48,7 +49,7 @@ class CloseEnemies(object):
             else:
                 effect.update(now - began)
         for vehicle_id in arrived:
-            effect = self._effect(self._plugin, self._plugin._entries[vehicle_id])
+            effect = self._effect(self._plugin, self._plugin._entries[vehicle_id], self._settings)
             self._playing[vehicle_id] = (effect, now)
             effect.update(0)
 

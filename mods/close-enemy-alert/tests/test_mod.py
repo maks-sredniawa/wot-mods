@@ -14,7 +14,7 @@ import game_stubs
 CONFIG_PATH = os.path.join('mods', 'configs', 'maksforge.close_enemy_alert', 'config.json')
 
 
-DEFAULTS = {'enabled': True, 'distance': 150, 'effect': 'sonar', 'duration': 4}
+DEFAULTS = {'enabled': True, 'distance': 150, 'effect': 'sonar', 'duration': 4, 'ringSize': 100}
 RING_ENTRIES = 3
 BLUE, OWN = (70, 'setGUILabel', 'teamKiller'), (70, 'setGUILabel', 'enemy')
 
@@ -162,6 +162,15 @@ class SonarTest(ModTest):
         self.assertEqual(radii, sorted(radii, reverse=True))
         self.assertGreater(radii[-1], 29)
 
+    def test_ring_size_sets_where_the_rings_start(self):
+        for size, start in ((300, 150), (80, 40), (10, 34)):
+            plugin, _ = self.battle(x=100, config='{"ringSize": %d}' % size)
+            self.seconds(0.6)
+            moving = sorted(plugin.rings)[1]
+            radii = [call[4] for call in self.circles(plugin, moving)]
+            self.assertAlmostEqual(radii[0], start, delta=5)
+            plugin.stop()
+
     def test_a_line_is_bright_in_the_middle_and_dim_at_its_edges(self):
         plugin, _ = self.battle(x=100)
         self.game.tick()
@@ -238,7 +247,7 @@ class ConfigTest(ModTest):
 
     def test_unusable_values_fall_back_to_the_defaults(self):
         for value in ('"far"', 'null', 'true', '0', '-5', '[]'):
-            self.write_config('{"distance": %s, "duration": %s, "effect": %s, "typo": 1}' % (value, value, value))
+            self.write_config('{"distance": %s, "duration": %s, "effect": %s, "ringSize": %s, "typo": 1}' % ((value,) * 4))
             self.assertEqual(self.load(), DEFAULTS)
 
     def test_broken_config_falls_back_to_defaults(self):
@@ -265,11 +274,11 @@ class SettingsPageTest(ModTest):
 
     def test_page_is_ready_after_the_first_start(self):
         self.assertIn('[maksforge.close_enemy_alert] settings page ready', self.log.notes)
-        self.assertEqual(self.api.values, {'distance': 150, 'duration': 4, 'effect': 0, 'enabled': True})
+        self.assertEqual(self.api.values, {'distance': 150, 'duration': 4, 'effect': 0, 'enabled': True, 'ringSize': 100})
 
     def test_page_shows_the_values_of_the_file(self):
-        self.restart_with('{"distance": 220, "duration": 3, "effect": "blink", "enabled": false}')
-        self.assertEqual(self.api.values, {'distance': 220, 'duration': 3, 'effect': 1, 'enabled': False})
+        self.restart_with('{"distance": 220, "duration": 3, "effect": "blink", "enabled": false, "ringSize": 180}')
+        self.assertEqual(self.api.values, {'distance': 220, 'duration': 3, 'effect': 1, 'enabled': False, 'ringSize': 180})
 
     def test_file_wins_over_what_the_page_saved_earlier(self):
         self.api.values = dict(self.api.values, distance=300)
@@ -285,14 +294,14 @@ class SettingsPageTest(ModTest):
         self.assertPlaying(plugin)
 
     def test_every_other_choice_is_saved(self):
-        self.choose(duration=5, effect=1, enabled=False)
-        self.assertEqual(self.saved(), {'distance': 150, 'duration': 5, 'effect': 'blink', 'enabled': False})
+        self.choose(duration=5, effect=1, enabled=False, ringSize=150)
+        self.assertEqual(self.saved(), {'distance': 150, 'duration': 5, 'effect': 'blink', 'enabled': False, 'ringSize': 150})
 
     def test_a_file_value_the_sliders_cannot_show_stays_until_it_is_moved(self):
         self.restart_with('{"distance": 704, "duration": 2.6}')
         self.assertEqual((self.api.values['distance'], self.api.values['duration']), (500, 3))
         self.choose(effect=1)
-        self.assertEqual(self.saved(), {'distance': 704, 'duration': 2.6, 'effect': 'blink', 'enabled': True})
+        self.assertEqual(self.saved(), {'distance': 704, 'duration': 2.6, 'effect': 'blink', 'enabled': True, 'ringSize': 100})
 
     def test_another_mods_change_is_ignored(self):
         self.api.callback('someone.else', {'distance': 300})

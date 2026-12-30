@@ -5,6 +5,7 @@ from gui.mods.maksforge_close_enemy_alert import config
 LINKAGE = 'maksforge.close_enemy_alert'
 DISTANCE = (50, 500, 10)
 DURATION = (1, 10, 1)
+RING_SIZE = (80, 300, 10)
 EFFECT_LABELS = {'sonar': 'Sonar rings', 'blink': 'Colour blink'}
 
 
@@ -42,6 +43,7 @@ def _window_values(settings):
         'enabled': bool(settings['enabled']),
         'distance': _on_slider(settings['distance'], DISTANCE),
         'duration': _on_slider(settings['duration'], DURATION),
+        'ringSize': _on_slider(settings['ringSize'], RING_SIZE),
         'effect': config.EFFECT_NAMES.index(settings['effect']),
     }
 
@@ -77,5 +79,9 @@ def _template(templates, values):
                 'Effect', 'effect', [EFFECT_LABELS[name] for name in config.EFFECT_NAMES], values['effect'], width=200,
                 tooltip=_tooltip('Effect', 'Sonar rings close in on the enemy. Colour blink switches its icon '
                                            'between its own colour and blue. Works from the next battle.')),
+            templates.createSlider(
+                'Ring size', 'ringSize', values['ringSize'], *RING_SIZE, format='{{value}}%',
+                tooltip=_tooltip('Ring size', 'How big the white rings are when they start to close in. Only for Sonar '
+                                              'rings. Works from the next battle.')),
         ],
     }

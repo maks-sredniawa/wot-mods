@@ -14,6 +14,7 @@ DEFAULTS = {
     'distance': 150,
     'effect': 'sonar',
     'duration': 4,
+    'ringSize': 100,
 }
 
 
@@ -40,7 +41,7 @@ def load():
 
 def _usable(settings):
     result = dict(settings)
-    for key in ('distance', 'duration'):
+    for key in ('distance', 'duration', 'ringSize'):
         value = result[key]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
             result[key] = DEFAULTS[key]
