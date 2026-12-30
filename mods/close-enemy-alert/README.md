@@ -13,11 +13,13 @@ It only marks enemies the minimap is showing at that moment, never the faded ico
 
 ## Install
 
-Copy `maksforge.close_enemy_alert_<version>.wotmod` into `World_of_Tanks/mods/<game version>/`. No other mods are needed.
+Copy `maksforge.close_enemy_alert_<version>.wotmod` into `World_of_Tanks/mods/<game version>/`. No other mods are needed. The in-game settings page is optional and needs [Mod Menu](https://github.com/Aslain/modmenu) by Aslain or [ModsSettingsAPI](https://github.com/IzeBerg/modssettingsapi) by izeberg; most modpacks include one of them.
 
 ## Settings
 
-The mod writes `mods/configs/maksforge.close_enemy_alert/config.json` the first time the client starts:
+Open the mod settings in the garage and choose *Close Enemy Alert* to set the distance (50 to 500 m), the duration (1 to 10 s) and the effect, or to turn the mod off.
+
+The page saves to a file, which also works without the page and takes values outside the sliders' range. The mod writes `mods/configs/maksforge.close_enemy_alert/config.json` the first time the client starts:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -26,7 +28,7 @@ The mod writes `mods/configs/maksforge.close_enemy_alert/config.json` the first 
 | `distance` | `150` | How close, in metres, an enemy must be |
 | `duration` | `4` | How long the effect plays, in seconds |
 
-A change works from the next battle; the client doesn't need a restart. A value the mod can't use counts as the default.
+A change works from the next battle; the client doesn't need a restart. The page shows a value edited in the file after the next client start; until then, saving the page can put the old value back. A value the mod can't use counts as the default.
 
 ## Build
 

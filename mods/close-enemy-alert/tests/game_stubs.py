@@ -149,6 +149,44 @@ class Log(object):
         self.exceptions += 1
 
 
+class ModsSettingsApi(object):
+
+    def __init__(self):
+        self.template = None
+        self.values = {}
+        self.callback = None
+
+    def setModTemplate(self, linkage, template, callback, buttonHandler=None):
+        if self.template != template:
+            self.template = template
+            self.values = dict((control['varName'], control['value']) for column in ('column1', 'column2')
+                               for control in template[column])
+            self.values['enabled'] = template['enabled']
+        self.callback = callback
+        return dict(self.values)
+
+    def updateModSettings(self, linkage, newSettings):
+        self.values = newSettings
+        self.callback(linkage, newSettings)
+
+
+def _slider(text, varName, value, min, max, interval, format='{{value}}', tooltip=None, tooltipIcon=None, button=None,
+            width=None):
+    return {'text': text, 'varName': varName, 'value': value, 'minimum': min, 'maximum': max, 'format': format}
+
+
+def _dropdown(text, varName, options, value, tooltip=None, tooltipIcon=None, button=None, width=None):
+    return {'text': text, 'varName': varName, 'value': value, 'options': options}
+
+
+def install_settings_api():
+    api = ModsSettingsApi()
+    templates = types.ModuleType('templates')
+    templates.createSlider, templates.createDropdown = _slider, _dropdown
+    module('gui.modsSettingsApi', g_modsSettingsApi=api, templates=templates)
+    return api
+
+
 def module(name, **attrs):
     mod = types.ModuleType(name)
     mod.__dict__.update(attrs)

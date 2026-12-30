@@ -20,6 +20,7 @@ BLUE, OWN = (70, 'setGUILabel', 'teamKiller'), (70, 'setGUILabel', 'enemy')
 
 
 class ModTest(unittest.TestCase):
+    has_settings_api = False
 
     def setUp(self):
         self.cwd = os.getcwd()
@@ -27,6 +28,7 @@ class ModTest(unittest.TestCase):
         os.chdir(self.tmp)
         self.expected_exceptions = 0
         self.log, self.game, self.plugin_class = game_stubs.install()
+        self.api = game_stubs.install_settings_api() if self.has_settings_api else None
         self.mod = importlib.import_module('gui.mods.mod_maksforge_close_enemy_alert')
         self.mod.init()
 
@@ -227,6 +229,9 @@ class ConfigTest(ModTest):
         self.seconds(1.2)
         self.assertPlaying(plugin, False)
 
+    def test_no_settings_page_without_the_settings_mod(self):
+        self.assertFalse(any('settings page' in note for note in self.log.notes))
+
     def test_disabled_does_nothing(self):
         self.battle(x=100, config='{"enabled": false}')
         self.assertEqual(self.game.callbacks, {})
@@ -240,6 +245,58 @@ class ConfigTest(ModTest):
         self.expected_exceptions = 1
         self.write_config('{not json')
         self.assertEqual(self.load(), DEFAULTS)
+
+
+class SettingsPageTest(ModTest):
+    LINKAGE = 'maksforge.close_enemy_alert'
+    has_settings_api = True
+
+    def restart_with(self, config):
+        self.write_config(config)
+        settings = importlib.import_module('gui.mods.maksforge_close_enemy_alert.config').load()
+        importlib.import_module('gui.mods.maksforge_close_enemy_alert.settings_window').register(settings)
+
+    def saved(self):
+        with open(CONFIG_PATH) as f:
+            return json.load(f)
+
+    def choose(self, **values):
+        self.api.updateModSettings(self.LINKAGE, dict(self.api.values, **values))
+
+    def test_page_is_ready_after_the_first_start(self):
+        self.assertIn('[maksforge.close_enemy_alert] settings page ready', self.log.notes)
+        self.assertEqual(self.api.values, {'distance': 150, 'duration': 4, 'effect': 0, 'enabled': True})
+
+    def test_page_shows_the_values_of_the_file(self):
+        self.restart_with('{"distance": 220, "duration": 3, "effect": "blink", "enabled": false}')
+        self.assertEqual(self.api.values, {'distance': 220, 'duration': 3, 'effect': 1, 'enabled': False})
+
+    def test_file_wins_over_what_the_page_saved_earlier(self):
+        self.api.values = dict(self.api.values, distance=300)
+        self.restart_with('{}')
+        self.assertEqual(self.api.values['distance'], 150)
+        self.assertEqual(self.saved(), {})
+
+    def test_chosen_distance_works_from_the_next_battle(self):
+        self.choose(distance=300.0)
+        self.assertEqual(self.saved(), dict(DEFAULTS, distance=300))
+        plugin, _ = self.battle(x=290)
+        self.game.tick()
+        self.assertPlaying(plugin)
+
+    def test_every_other_choice_is_saved(self):
+        self.choose(duration=5, effect=1, enabled=False)
+        self.assertEqual(self.saved(), {'distance': 150, 'duration': 5, 'effect': 'blink', 'enabled': False})
+
+    def test_a_file_value_the_sliders_cannot_show_stays_until_it_is_moved(self):
+        self.restart_with('{"distance": 704, "duration": 2.6}')
+        self.assertEqual((self.api.values['distance'], self.api.values['duration']), (500, 3))
+        self.choose(effect=1)
+        self.assertEqual(self.saved(), {'distance': 704, 'duration': 2.6, 'effect': 'blink', 'enabled': True})
+
+    def test_another_mods_change_is_ignored(self):
+        self.api.callback('someone.else', {'distance': 300})
+        self.assertEqual(self.saved(), DEFAULTS)
 
 
 if __name__ == '__main__':
