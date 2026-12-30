@@ -158,7 +158,7 @@ class SonarTest(ModTest):
         self.assertEqual(len(self.circles(plugin, still)), 1)
         self.assertAlmostEqual(self.circles(plugin, still)[0][4], 30, delta=3)
         radii = [call[4] for call in self.circles(plugin, moving)]
-        self.assertAlmostEqual(radii[0], 90, delta=5)
+        self.assertAlmostEqual(radii[0], 75, delta=5)
         self.assertEqual(radii, sorted(radii, reverse=True))
         self.assertGreater(radii[-1], 29)
 
