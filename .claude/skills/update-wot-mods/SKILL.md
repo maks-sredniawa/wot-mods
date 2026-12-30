@@ -36,6 +36,8 @@ For `CHANGED`, read each listed part against the mod's own code: arguments, retu
 
 The check sees only code the mods import or name. Values that arrive through objects (vehicle descriptors, battle results) show up only in the game, so a big update (the second number changed, such as 2.4 to 2.5) needs step 4 for every mod.
 
+It does not read Flash files either. Close Enemy Alert draws with Flash classes, so whatever its verdict, it is **proven** only once both effects have been seen in a battle, or `battle.swf` still has the class named in `effects.py` with the circle methods, and `VehicleMinimapEntry.setGUILabel`.
+
 Done when every mod on the list is proven, needs a fix, or needs the game.
 
 ## 3. Fix
