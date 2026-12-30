@@ -294,8 +294,8 @@ class SettingsPageTest(ModTest):
         self.assertPlaying(plugin)
 
     def test_every_other_choice_is_saved(self):
-        self.choose(duration=5, effect=1, enabled=False, ringSize=150)
-        self.assertEqual(self.saved(), {'distance': 150, 'duration': 5, 'effect': 'blink', 'enabled': False, 'ringSize': 150})
+        self.choose(duration=5, effect=1, enabled=False, ringSize=143)
+        self.assertEqual(self.saved(), {'distance': 150, 'duration': 5, 'effect': 'blink', 'enabled': False, 'ringSize': 143})
 
     def test_a_file_value_the_sliders_cannot_show_stays_until_it_is_moved(self):
         self.restart_with('{"distance": 704, "duration": 2.6}')
