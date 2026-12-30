@@ -17,7 +17,7 @@ Copy `maksforge.close_enemy_alert_<version>.wotmod` into `World_of_Tanks/mods/<g
 
 ## Settings
 
-Open the mod settings in the garage and choose *Close Enemy Alert* to set the distance (50 to 500 m), the duration (1 to 10 s), the effect and the size of the rings (80 to 300%), or to turn the mod off.
+Open the mod settings in the garage and choose *Close Enemy Alert* to set the distance (50 to 500 m), the duration (1 to 10 s), the effect and the size of the rings (60 to 300%), or to turn the mod off.
 
 The page saves to a file, which also works without the page and takes values outside the sliders' range. The mod writes `mods/configs/maksforge.close_enemy_alert/config.json` the first time the client starts:
 

@@ -60,7 +60,7 @@ class SonarRings(object):
 
     PERIOD = 0.8
     TRAVEL = 0.66
-    OUTER = 50
+    OUTER = 65
     INNER = 34
     STILL = 30
     STILL_PIXELS = 11

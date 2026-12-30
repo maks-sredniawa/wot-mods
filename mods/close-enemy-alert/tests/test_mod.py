@@ -158,12 +158,12 @@ class SonarTest(ModTest):
         self.assertEqual(len(self.circles(plugin, still)), 1)
         self.assertAlmostEqual(self.circles(plugin, still)[0][4], 30, delta=3)
         radii = [call[4] for call in self.circles(plugin, moving)]
-        self.assertAlmostEqual(radii[0], 50, delta=5)
+        self.assertAlmostEqual(radii[0], 65, delta=5)
         self.assertEqual(radii, sorted(radii, reverse=True))
         self.assertGreater(radii[-1], 29)
 
     def test_ring_size_sets_where_the_rings_start(self):
-        for size, start in ((300, 150), (80, 40), (10, 34)):
+        for size, start in ((300, 195), (60, 39), (10, 34)):
             plugin, _ = self.battle(x=100, config='{"ringSize": %d}' % size)
             self.seconds(0.6)
             moving = sorted(plugin.rings)[1]

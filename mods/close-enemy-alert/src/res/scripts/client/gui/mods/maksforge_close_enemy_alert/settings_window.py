@@ -5,7 +5,7 @@ from gui.mods.maksforge_close_enemy_alert import config
 LINKAGE = 'maksforge.close_enemy_alert'
 DISTANCE = (50, 500, 10)
 DURATION = (1, 10, 1)
-RING_SIZE = (80, 300, 1)
+RING_SIZE = (60, 300, 1)
 EFFECT_LABELS = {'sonar': 'Sonar rings', 'blink': 'Colour blink'}
 
 
