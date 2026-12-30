@@ -195,6 +195,13 @@ class SonarTest(ModTest):
         self.game.tick()
         self.assertEqual(list(plugin.rings.values()), [enemy.matrix] * RING_ENTRIES)
 
+    def test_rings_are_attached_to_the_enemy_again_at_every_step(self):
+        plugin, _ = self.battle(x=100)
+        self.game.tick()
+        before = plugin.attached
+        self.game.tick()
+        self.assertEqual(plugin.attached, before + RING_ENTRIES)
+
 
 class BlinkTest(ModTest):
 

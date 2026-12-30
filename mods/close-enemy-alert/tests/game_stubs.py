@@ -73,6 +73,7 @@ class ArenaVehiclesPlugin(object):
         self.calls = []
         self.added = 0
         self.rings = {}
+        self.attached = 0
         self.settingsCore = SettingsCore()
 
     def start(self):
@@ -97,6 +98,7 @@ class ArenaVehiclesPlugin(object):
         del self.rings[entryID]
 
     def _setMatrix(self, entryID, matrix):
+        self.attached += 1
         self.rings[entryID] = matrix
 
 
